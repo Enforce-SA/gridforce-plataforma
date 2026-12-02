@@ -339,6 +339,8 @@ EN = {
     "Preço de capacidade mFRR a subir (EUR/MW/h)": "mFRR up capacity price (EUR/MW/h)",
     "Preço de capacidade mFRR a descer (EUR/MW/h)": "mFRR down capacity price (EUR/MW/h)",
     "Preço de capacidade mFRR a subir / descer (EUR/MW/h)": "mFRR up / down capacity price (EUR/MW/h)",
+    "Fica a 0 porque em Portugal não existe banda mFRR a descer: os leilões da ERSE (produto BmFRR) só contratam banda a subir. A mFRR a descer continua a ser valorizada pela energia ativada. Preencher só se vier a existir um produto de banda a descer (ex.: mercado diário de banda mFRR, em implementação pela REN).":
+        "Left at 0 because Portugal has no downward mFRR band: ERSE auctions (BmFRR product) only procure upward band. Downward mFRR is still valued through activated energy. Fill in only if a downward band product appears (e.g. the daily mFRR band market REN is implementing).",
     "Banda mFRR (só a subir) contratada pela REN em leilões mensais e trimestrais da ERSE. 36 EUR/MW/h = média de ago. a nov. de 2026 (custo da banda / 330 MW). A banda oferecida fica constante em cada semana. 0 = só energia ativada.":
         "mFRR band (upward only) procured by REN in ERSE monthly and quarterly auctions. 36 EUR/MW/h = Aug-Nov 2026 average (band cost / 330 MW). The offered band is kept constant within each week. 0 = activated energy only.",
     "Energia ativada a preços da ENTSO-E (precisa da chave ENTSOE_TOKEN) e, se indicado, preço de capacidade.":

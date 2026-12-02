@@ -593,7 +593,8 @@ with tab_mkt:
         m_cap_up = st.number_input(T("Preço de capacidade mFRR a subir (EUR/MW/h)"), min_value=0.0, disabled=not mfrr,
                                    value=P("Preço de capacidade mFRR a subir (EUR/MW/h)", 36.0), help=_mcap_help)
         m_cap_dn = st.number_input(T("Preço de capacidade mFRR a descer (EUR/MW/h)"), min_value=0.0, disabled=not mfrr,
-                                   value=P("Preço de capacidade mFRR a descer (EUR/MW/h)", 0.0), help=_mcap_help)
+                                   value=P("Preço de capacidade mFRR a descer (EUR/MW/h)", 0.0),
+                                   help=T("Fica a 0 porque em Portugal não existe banda mFRR a descer: os leilões da ERSE (produto BmFRR) só contratam banda a subir. A mFRR a descer continua a ser valorizada pela energia ativada. Preencher só se vier a existir um produto de banda a descer (ex.: mercado diário de banda mFRR, em implementação pela REN)."))
     with c2:
         st.subheader(T("Tarifas"))
         lvl = st.selectbox(T("Nível de tensão (tarifa de acesso ERSE)"), LEVELS, format_func=T, index=LEVELS.index(P("Nível de tensão", "MT")))

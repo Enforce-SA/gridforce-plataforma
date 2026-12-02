@@ -106,7 +106,7 @@ class ProjectConfig:
     mfrr_up_act_rate: float = 0.40
     mfrr_dn_act_rate: float = 0.49
     mfrr_duration_h: float = 0.25
-    mfrr_up_cap_eur_mw_h: float = 0.0          # preço de capacidade mFRR a subir (não publicado na ENTSO-E)
+    mfrr_up_cap_eur_mw_h: float = 36.0         # banda mFRR a subir: leilões ERSE/REN, 2.º sem. 2026 ~36 EUR/MW/h
     mfrr_dn_cap_eur_mw_h: float = 0.0
     prices_start: dt.date = dt.date(2025, 10, 1)
     prices_end: dt.date = dt.date(2026, 9, 30)

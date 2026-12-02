@@ -110,7 +110,7 @@ def config_from_dict(d: dict) -> ProjectConfig:
         intraday_capture=_f(d, "Vantagem do intradiário capturada (%)", 25.0) / 100,
         mfrr=bool(d.get("mFRR", False)), mfrr_up_act_rate=_f(d, "Ativação mFRR a subir (%)", 40.0) / 100,
         mfrr_dn_act_rate=_f(d, "Ativação mFRR a descer (%)", 49.0) / 100,
-        mfrr_up_cap_eur_mw_h=_f(d, "Preço de capacidade mFRR a subir (EUR/MW/h)", 0.0),
+        mfrr_up_cap_eur_mw_h=_f(d, "Preço de capacidade mFRR a subir (EUR/MW/h)", 36.0),
         mfrr_dn_cap_eur_mw_h=_f(d, "Preço de capacidade mFRR a descer (EUR/MW/h)", 0.0),
         prices_start=(pd.Timestamp(p_end) - pd.DateOffset(years=1) + pd.Timedelta(days=1)).date(), prices_end=p_end,
         start_year=int(_f(d, "Ano de início", 2026)), years=int(_f(d, "Duração (anos)", 16)),

@@ -589,9 +589,9 @@ with tab_mkt:
                            help=T("Energia ativada a preços da ENTSO-E (precisa da chave ENTSOE_TOKEN) e, se indicado, preço de capacidade."))
         m_up = st.number_input(T("Ativação mFRR a subir (%)"), value=P("Ativação mFRR a subir (%)", 40.0), disabled=not mfrr) / 100
         m_dn = st.number_input(T("Ativação mFRR a descer (%)"), value=P("Ativação mFRR a descer (%)", 49.0), disabled=not mfrr) / 100
-        _mcap_help = T("A ENTSO-E não publica preço de capacidade mFRR para Portugal. 0 = só se valoriza a energia ativada.")
+        _mcap_help = T("Banda mFRR (só a subir) contratada pela REN em leilões mensais e trimestrais da ERSE. 36 EUR/MW/h = média de ago. a nov. de 2026 (custo da banda / 330 MW). A banda oferecida fica constante em cada semana. 0 = só energia ativada.")
         m_cap_up = st.number_input(T("Preço de capacidade mFRR a subir (EUR/MW/h)"), min_value=0.0, disabled=not mfrr,
-                                   value=P("Preço de capacidade mFRR a subir (EUR/MW/h)", 0.0), help=_mcap_help)
+                                   value=P("Preço de capacidade mFRR a subir (EUR/MW/h)", 36.0), help=_mcap_help)
         m_cap_dn = st.number_input(T("Preço de capacidade mFRR a descer (EUR/MW/h)"), min_value=0.0, disabled=not mfrr,
                                    value=P("Preço de capacidade mFRR a descer (EUR/MW/h)", 0.0), help=_mcap_help)
     with c2:

@@ -104,7 +104,8 @@ def _solve_window(load, pv, mk: dict, bat: Battery | None, site: Site, soc0: flo
     # variáveis: pv_used, imp, exp, ch, dis, soc, r_up, r_dn
     ppa = site.ppa_price_eur_mwh is not None
     names = (["pv", "imp", "exp"] + (["xpv"] if ppa else []) + (["ch", "dis", "soc"] if has_bat else [])
-             + (["rup", "rdn"] if afrr else []) + (["mup", "mdn"] if mfrr else []))
+             + (["rup", "rdn"] if afrr else []) + (["mup", "mdn"] if mfrr else [])
+             + (["mbu"] if mfrr and mkt.mfrr_up_cap > 0 else []) + (["mbd"] if mfrr and mkt.mfrr_dn_cap > 0 else []))
     k = {nm: i for i, nm in enumerate(names)}
     nv = len(names) * n
 
@@ -123,7 +124,7 @@ def _solve_window(load, pv, mk: dict, bat: Battery | None, site: Site, soc0: flo
             ub[k[nm] * n:(k[nm] + 1) * n] = bat.power_kw
         lb[k["soc"] * n:(k["soc"] + 1) * n] = bat.soc_min * bat.energy_kwh
         ub[k["soc"] * n:(k["soc"] + 1) * n] = bat.soc_max * bat.energy_kwh
-    for nm in (("rup", "rdn") if afrr else ()) + (("mup", "mdn") if mfrr else ()):
+    for nm in (("rup", "rdn") if afrr else ()) + (("mup", "mdn") if mfrr else ()) + tuple(x for x in ("mbu", "mbd") if x in k):
         ub[k[nm] * n:(k[nm] + 1) * n] = bat.power_kw
 
     # custo (minimizar): kW * DT / 1000 = MWh
@@ -143,8 +144,13 @@ def _solve_window(load, pv, mk: dict, bat: Battery | None, site: Site, soc0: flo
         c[k["rdn"] * n:(k["rdn"] + 1) * n] = -(acc * mk["dn_cap"] * e - a_dn * mk["dn_act"] * e)
     if mfrr:
         mu, md = mkt.mfrr_up_act_rate, mkt.mfrr_dn_act_rate
-        c[k["mup"] * n:(k["mup"] + 1) * n] = -(mkt.mfrr_up_cap + mu * mk["m_up"]) * e + mu * bat.degradation_eur_mwh * e
-        c[k["mdn"] * n:(k["mdn"] + 1) * n] = -(mkt.mfrr_dn_cap - md * mk["m_dn"]) * e
+        c[k["mup"] * n:(k["mup"] + 1) * n] = -mu * mk["m_up"] * e + mu * bat.degradation_eur_mwh * e
+        c[k["mdn"] * n:(k["mdn"] + 1) * n] = md * mk["m_dn"] * e
+        # banda mFRR contratada (mbu/mbd): paga ao preço de capacidade; a oferta de energia tem de a cobrir
+        if "mbu" in k:
+            c[k["mbu"] * n:(k["mbu"] + 1) * n] = -mkt.mfrr_up_cap * e
+        if "mbd" in k:
+            c[k["mbd"] * n:(k["mbd"] + 1) * n] = -mkt.mfrr_dn_cap * e
 
     rows, cols, vals = [], [], []
     b_eq = []
@@ -175,6 +181,13 @@ def _solve_window(load, pv, mk: dict, bat: Battery | None, site: Site, soc0: flo
             r += 1
         # SOC final = SOC inicial (evita esvaziar no fim da janela)
         rows.append(r); cols.append(col("soc", n - 1)); vals.append(1); b_eq.append(soc0); r += 1
+    if mfrr:
+        # a banda mFRR é contratada em leilão por um valor fixo de MW em todos os quartos de hora
+        # (contratos mensais/trimestrais): com preço de banda, a oferta mFRR fica constante na janela
+        for nm in ("mbu", "mbd"):
+            if nm in k:
+                for t in range(1, n):
+                    rows += [r, r]; cols += [col(nm, t), col(nm, t - 1)]; vals += [1, -1]; b_eq.append(0.0); r += 1
     A_eq = sp.csr_matrix((vals, (rows, cols)), shape=(r, nv))
 
     rows, cols, vals, b_ub = [], [], [], []
@@ -213,6 +226,10 @@ def _solve_window(load, pv, mk: dict, bat: Battery | None, site: Site, soc0: flo
                 rows += [r] * (len(durs_dn) + 1); cols += [col(x, t) for x, _ in durs_dn] + [col("soc", t)]
                 vals += [d * bat.eta_ch for _, d in durs_dn] + [1]
                 b_ub.append(bat.soc_max * bat.energy_kwh); r += 1
+        for b_, m_ in (("mbu", "mup"), ("mbd", "mdn")):
+            if b_ in k:  # banda contratada <= oferta mFRR em cada quarto de hora
+                for t in range(n):
+                    rows += [r, r]; cols += [col(b_, t), col(m_, t)]; vals += [1, -1]; b_ub.append(0.0); r += 1
         if not mkt.enable_arbitrage:
             # a bateria só carrega com PV: ch <= pv_used
             for t in range(n):
@@ -281,7 +298,7 @@ def simulate_year(index: pd.DatetimeIndex, load_kw: np.ndarray, pv_kw: np.ndarra
     df["m_up_cap"] = mkt.mfrr_up_cap
     df["m_dn_cap"] = mkt.mfrr_dn_cap
     df["ppa_price"] = site.ppa_price_eur_mwh or 0.0
-    for nm in ("xpv", "ch", "dis", "soc", "rup", "rdn", "mup", "mdn"):
+    for nm in ("xpv", "ch", "dis", "soc", "rup", "rdn", "mup", "mdn", "mbu", "mbd"):
         if nm not in df:
             df[nm] = 0.0
     return DispatchResult(df=df, objective_eur=-total, status=msgs)

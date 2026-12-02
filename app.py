@@ -71,6 +71,7 @@ STREAM_COLORS = {
     "Venda PV a preço fixo (PPA)": "#F2C14E",
     "aFRR subir - capacidade": "#2E86AB", "aFRR descer - capacidade": "#7FC8F8",
     "aFRR subir - ativação": "#1B4F72", "aFRR descer - ativação": "#A9D6E5",
+    "mFRR subir - capacidade": "#5B3E99", "mFRR descer - capacidade": "#B08FE0",
     "mFRR subir - ativação": "#8E6CCF", "mFRR descer - ativação": "#D4B8F0",
     "Tarifas de acesso - energia e potência em ponta": "#9AA79A", "Tarifas de acesso - potência contratada": "#E07A5F",
 }
@@ -585,9 +586,14 @@ with tab_mkt:
                                min_value=0.0, max_value=100.0, disabled=not intra,
                                help=T("Com previsão perfeita, escolher sempre o melhor mercado sobrestima o ganho.")) / 100
         mfrr = st.checkbox(T("Reserva de substituição manual (mFRR)"), P("mFRR", False),
-                           help=T("Só energia ativada, a preços da ENTSO-E. Precisa da chave ENTSOE_TOKEN."))
+                           help=T("Energia ativada a preços da ENTSO-E (precisa da chave ENTSOE_TOKEN) e, se indicado, preço de capacidade."))
         m_up = st.number_input(T("Ativação mFRR a subir (%)"), value=P("Ativação mFRR a subir (%)", 40.0), disabled=not mfrr) / 100
         m_dn = st.number_input(T("Ativação mFRR a descer (%)"), value=P("Ativação mFRR a descer (%)", 49.0), disabled=not mfrr) / 100
+        _mcap_help = T("A ENTSO-E não publica preço de capacidade mFRR para Portugal. 0 = só se valoriza a energia ativada.")
+        m_cap_up = st.number_input(T("Preço de capacidade mFRR a subir (EUR/MW/h)"), min_value=0.0, disabled=not mfrr,
+                                   value=P("Preço de capacidade mFRR a subir (EUR/MW/h)", 0.0), help=_mcap_help)
+        m_cap_dn = st.number_input(T("Preço de capacidade mFRR a descer (EUR/MW/h)"), min_value=0.0, disabled=not mfrr,
+                                   value=P("Preço de capacidade mFRR a descer (EUR/MW/h)", 0.0), help=_mcap_help)
     with c2:
         st.subheader(T("Tarifas"))
         lvl = st.selectbox(T("Nível de tensão (tarifa de acesso ERSE)"), LEVELS, format_func=T, index=LEVELS.index(P("Nível de tensão", "MT")))
@@ -771,7 +777,8 @@ def _current_project() -> dict:
         "Taxa de ativação aFRR (%)": act * 100, "Duração mínima da reserva (h)": dur, "Ofertas aceites (%)": acc * 100,
         "Ajuste dos preços de capacidade aFRR (%)": cap_scale * 100, "Intradiário": intra,
         "Vantagem do intradiário capturada (%)": capt * 100, "mFRR": mfrr, "Ativação mFRR a subir (%)": m_up * 100,
-        "Ativação mFRR a descer (%)": m_dn * 100, "Nível de tensão": lvl, "Outros custos na compra (EUR/MWh)": extra,
+        "Ativação mFRR a descer (%)": m_dn * 100, "Preço de capacidade mFRR a subir (EUR/MW/h)": m_cap_up,
+        "Preço de capacidade mFRR a descer (EUR/MW/h)": m_cap_dn, "Nível de tensão": lvl, "Outros custos na compra (EUR/MWh)": extra,
         "Comissão na venda (EUR/MWh)": fee, "Venda da energia PV injetada": sale, "Preço fixo no 1.º ano (EUR/MWh)": ppa,
         "Aumento anual do preço fixo (EUR/MWh por ano)": ppa_esc, "Ano de início": int(start_year),
         "Duração (anos)": int(years), "Taxa de desconto (%)": disc * 100, "Modo rápido": fast,
@@ -890,6 +897,7 @@ if run:
         bess_augment_eur_kwh=aug_cost, pcs_replace_year=int(pcs_y), pcs_replace_eur_kw=pcs_c, bsp_fee_pct=bsp_fee, price_escalation_yr=esc, residual_value_pct=resid,
         arbitrage=arbitrage, afrr=afrr, afrr_act_rate=act, afrr_duration_h=dur, afrr_acceptance=acc, afrr_cap_scale=cap_scale,
         intraday=intra, intraday_capture=capt, mfrr=mfrr, mfrr_up_act_rate=m_up, mfrr_dn_act_rate=m_dn,
+        mfrr_up_cap_eur_mw_h=m_cap_up, mfrr_dn_cap_eur_mw_h=m_cap_dn,
         prices_start=(pd.Timestamp(p_end) - pd.DateOffset(years=1) + pd.Timedelta(days=1)).date(), prices_end=p_end,
         start_year=int(start_year), years=int(years), discount_rate=disc, fast=fast,
         horizon_days=1 if hor.startswith("Dia") else 7,

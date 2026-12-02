@@ -336,6 +336,13 @@ EN = {
     "aFRR subir - capacidade": "aFRR up - capacity", "aFRR descer - capacidade": "aFRR down - capacity",
     "aFRR subir - ativação": "aFRR up - activation", "aFRR descer - ativação": "aFRR down - activation",
     "mFRR subir - ativação": "mFRR up - activation", "mFRR descer - ativação": "mFRR down - activation",
+    "Preço de capacidade mFRR a subir (EUR/MW/h)": "mFRR up capacity price (EUR/MW/h)",
+    "Preço de capacidade mFRR a descer (EUR/MW/h)": "mFRR down capacity price (EUR/MW/h)",
+    "Preço de capacidade mFRR a subir / descer (EUR/MW/h)": "mFRR up / down capacity price (EUR/MW/h)",
+    "A ENTSO-E não publica preço de capacidade mFRR para Portugal. 0 = só se valoriza a energia ativada.":
+        "ENTSO-E does not publish an mFRR capacity price for Portugal. 0 = only activated energy is valued.",
+    "Energia ativada a preços da ENTSO-E (precisa da chave ENTSOE_TOKEN) e, se indicado, preço de capacidade.":
+        "Activated energy at ENTSO-E prices (needs the ENTSOE_TOKEN key) and, if entered, a capacity price.",
     # energia
     "Consumo (MWh)": "Load (MWh)", "PV disponível (MWh)": "PV available (MWh)", "PV usado (MWh)": "PV used (MWh)",
     "PV cortado (MWh)": "PV curtailed (MWh)", "PV direto para consumo (MWh)": "PV direct to load (MWh)",

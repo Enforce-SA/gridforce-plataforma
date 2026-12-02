@@ -3,6 +3,9 @@
 Cada versão publicada em Produção tem um número (maior.menor.correção), a data e a descrição das alterações.
 As alterações são primeiro publicadas e testadas no ambiente de Qualidade.
 
+## 0.13.2 (2026-12-02)
+- mFRR: novos campos "Preço de capacidade mFRR a subir / descer (EUR/MW/h)" no passo Mercados. A ENTSO-E não publica preço de capacidade mFRR para Portugal (só o da aFRR), por isso até agora a capacidade mFRR aparecia a 0,00 e só a energia ativada era valorizada. Com um valor indicado, a banda mFRR oferecida passa a ser remunerada na otimização, no value stack (novas linhas "mFRR subir/descer - capacidade"), na tabela "Preços aplicados por ano" (com escalada e comissão do agregador) e no relatório Word. Por omissão fica 0, e os projetos já gravados dão os mesmos resultados.
+
 ## 0.13.1 (2026-11-26)
 - Gráficos de resultados: a legenda passa a ficar por baixo do gráfico, com o espaço ajustado ao número de entradas, e deixa de se sobrepor às barras quando há muitas fontes de valor (value stack, cashflow descontado, despacho num dia, sensibilidades e cashflow relativo).
 - Relatório Word: as legendas dos gráficos (energia mensal, perfil diário, cashflow descontado e sensibilidades) também passam para baixo do gráfico. O gráfico da carteira de projetos segue a mesma regra.

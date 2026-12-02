@@ -42,6 +42,8 @@ def annual_streams(df: pd.DataFrame, import_adder: float = 0.0, export_fee: floa
         "aFRR descer - capacidade": float((df.rdn * acceptance * df.dn_cap).sum() * mwh),
         "aFRR subir - ativação": float((df.rup * acceptance * act_up * df.up_act).sum() * mwh),
         "aFRR descer - ativação": float(-(df.rdn * acceptance * act_dn * df.dn_act).sum() * mwh),
+        "mFRR subir - capacidade": float((df.mup * df.m_up_cap).sum() * mwh) if "m_up_cap" in df else 0.0,
+        "mFRR descer - capacidade": float((df.mdn * df.m_dn_cap).sum() * mwh) if "m_dn_cap" in df else 0.0,
         "mFRR subir - ativação": float((df.mup * df.mfrr_a_up * df.m_up).sum() * mwh) if "mup" in df else 0.0,
         "mFRR descer - ativação": float(-(df.mdn * df.mfrr_a_dn * df.m_dn).sum() * mwh) if "mdn" in df else 0.0,
     }

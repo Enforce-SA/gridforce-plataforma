@@ -657,7 +657,9 @@ def to_docx(res, vname: str, buf, price_scen: dict | None = None, sens_pct: floa
                       (T("Horas com oferta aceite aFRR"), pct(cfg.afrr_acceptance, 0)),
                       (T("Ajuste dos preços de capacidade aFRR"), num(cfg.afrr_cap_scale, 2))]
         if cfg.mfrr:
-            pairs += [(T("Ativação mFRR a subir / descer"), f"{pct(cfg.mfrr_up_act_rate, 0)} / {pct(cfg.mfrr_dn_act_rate, 0)}")]
+            pairs += [(T("Ativação mFRR a subir / descer"), f"{pct(cfg.mfrr_up_act_rate, 0)} / {pct(cfg.mfrr_dn_act_rate, 0)}"),
+                      (T("Preço de capacidade mFRR a subir / descer (EUR/MW/h)"),
+                       f"{num(cfg.mfrr_up_cap_eur_mw_h, 2)} / {num(cfg.mfrr_dn_cap_eur_mw_h, 2)}")]
         if cfg.bsp_fee_pct:
             pairs.append((T("Comissão do agregador (BSP)"), pct(cfg.bsp_fee_pct, 1)))
         kv_table(doc, pairs)

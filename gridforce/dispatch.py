@@ -75,12 +75,15 @@ class Markets:
     # capturando só uma fração da vantagem do intradiário (previsão perfeita sobrestima o ganho).
     intraday: np.ndarray | None = None           # EUR/MWh (NaN = sem negócio -> usa diário)
     intraday_capture: float = 0.5
-    # mFRR (reserva de substituição manual): em Portugal só há pagamento da energia ativada
+    # mFRR (reserva de substituição manual): energia ativada (ENTSO-E) e, opcionalmente, um preço de
+    # capacidade introduzido pelo utilizador (a ENTSO-E não publica preço de capacidade mFRR para Portugal)
     mfrr_up_act_price: np.ndarray | None = None  # EUR/MWh recebidos a subir
     mfrr_dn_act_price: np.ndarray | None = None  # EUR/MWh pagos pelo agente a descer (negativo = recebe)
     mfrr_up_act_rate: float = 0.40
     mfrr_dn_act_rate: float = 0.49
     mfrr_duration_h: float = 0.25
+    mfrr_up_cap: float = 0.0                     # EUR/MW/h pagos pela banda mFRR a subir
+    mfrr_dn_cap: float = 0.0                     # EUR/MW/h pagos pela banda mFRR a descer
     enable_mfrr: bool = False
     enable_arbitrage: bool = True                # permitir importar para vender (Grid -> Battery -> Grid)
 
@@ -140,8 +143,8 @@ def _solve_window(load, pv, mk: dict, bat: Battery | None, site: Site, soc0: flo
         c[k["rdn"] * n:(k["rdn"] + 1) * n] = -(acc * mk["dn_cap"] * e - a_dn * mk["dn_act"] * e)
     if mfrr:
         mu, md = mkt.mfrr_up_act_rate, mkt.mfrr_dn_act_rate
-        c[k["mup"] * n:(k["mup"] + 1) * n] = -mu * mk["m_up"] * e + mu * bat.degradation_eur_mwh * e
-        c[k["mdn"] * n:(k["mdn"] + 1) * n] = md * mk["m_dn"] * e
+        c[k["mup"] * n:(k["mup"] + 1) * n] = -(mkt.mfrr_up_cap + mu * mk["m_up"]) * e + mu * bat.degradation_eur_mwh * e
+        c[k["mdn"] * n:(k["mdn"] + 1) * n] = -(mkt.mfrr_dn_cap - md * mk["m_dn"]) * e
 
     rows, cols, vals = [], [], []
     b_eq = []
@@ -275,6 +278,8 @@ def simulate_year(index: pd.DatetimeIndex, load_kw: np.ndarray, pv_kw: np.ndarra
     df["id_price"] = series["id"]
     df["mfrr_a_up"] = mkt.mfrr_up_act_rate
     df["mfrr_a_dn"] = mkt.mfrr_dn_act_rate
+    df["m_up_cap"] = mkt.mfrr_up_cap
+    df["m_dn_cap"] = mkt.mfrr_dn_cap
     df["ppa_price"] = site.ppa_price_eur_mwh or 0.0
     for nm in ("xpv", "ch", "dis", "soc", "rup", "rdn", "mup", "mdn"):
         if nm not in df:

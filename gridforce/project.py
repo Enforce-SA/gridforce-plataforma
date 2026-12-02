@@ -106,6 +106,8 @@ class ProjectConfig:
     mfrr_up_act_rate: float = 0.40
     mfrr_dn_act_rate: float = 0.49
     mfrr_duration_h: float = 0.25
+    mfrr_up_cap_eur_mw_h: float = 0.0          # preço de capacidade mFRR a subir (não publicado na ENTSO-E)
+    mfrr_dn_cap_eur_mw_h: float = 0.0
     prices_start: dt.date = dt.date(2025, 10, 1)
     prices_end: dt.date = dt.date(2026, 9, 30)
     # financeiro
@@ -192,6 +194,8 @@ def _inputs(cfg: ProjectConfig):
                   mfrr_dn_act_price=None if mf is None else mf.dn_act.values,
                   mfrr_up_act_rate=cfg.mfrr_up_act_rate, mfrr_dn_act_rate=cfg.mfrr_dn_act_rate,
                   mfrr_duration_h=cfg.mfrr_duration_h, enable_mfrr=mf is not None,
+                  mfrr_up_cap=cfg.mfrr_up_cap_eur_mw_h * (1 - cfg.bsp_fee_pct),
+                  mfrr_dn_cap=cfg.mfrr_dn_cap_eur_mw_h * (1 - cfg.bsp_fee_pct),
                   afrr_up_cap=None if afrr is None else afrr.up_cap.values * cfg.afrr_cap_scale * (1 - cfg.bsp_fee_pct),
                   afrr_dn_cap=None if afrr is None else afrr.dn_cap.values * cfg.afrr_cap_scale * (1 - cfg.bsp_fee_pct),
                   afrr_up_act_price=None if afrr is None else afrr.up_act.values * (1 - cfg.bsp_fee_pct),
@@ -446,8 +450,8 @@ def rates_table(cfg: ProjectConfig, mkt, site, tar) -> pd.DataFrame:
         add("aFRR subir - ativação", "EUR/MWh", avg(mkt.afrr_up_act_price))
         add("aFRR descer - ativação (pago pelo agente)", "EUR/MWh", avg(mkt.afrr_dn_act_price))
     if mkt.enable_mfrr and mkt.mfrr_up_act_price is not None:
-        add("mFRR subir - capacidade", "EUR/MW/h", 0.0)
-        add("mFRR descer - capacidade", "EUR/MW/h", 0.0)
+        add("mFRR subir - capacidade", "EUR/MW/h", mkt.mfrr_up_cap)
+        add("mFRR descer - capacidade", "EUR/MW/h", mkt.mfrr_dn_cap)
         add("mFRR subir - ativação", "EUR/MWh", avg(mkt.mfrr_up_act_price))
         add("mFRR descer - ativação (pago pelo agente)", "EUR/MWh", avg(mkt.mfrr_dn_act_price))
     if cfg.om_eur_yr:

@@ -72,7 +72,7 @@ def battery_capture(dispatch: pd.DataFrame, hours_step: float = 0.25) -> pd.Data
     descarrega menos o preço médio a que carrega. Usa o preço do mercado diário (da_price) do despacho."""
     d = dispatch
     p = d["da_price"]
-    m = d.index.to_period("M")
+    m = (d.index.tz_localize(None) if d.index.tz is not None else d.index).to_period("M")
     dis = d["dis"] * hours_step / 1000  # MWh
     ch = d["ch"] * hours_step / 1000
     g_dis, g_ch = dis.groupby(m).sum(), ch.groupby(m).sum()

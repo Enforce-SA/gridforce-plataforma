@@ -3,6 +3,11 @@
 Cada versão publicada em Produção tem um número (maior.menor.correção), a data e a descrição das alterações.
 As alterações são primeiro publicadas e testadas no ambiente de Qualidade.
 
+## 0.13.5 (2026-12-03)
+- Novo cálculo do spread do mercado diário nos resultados (secção "Spread do mercado diário"): em cada dia, média dos preços das N horas mais caras menos média das N horas mais baratas, com preços de 15 minutos. Segue a definição do indicador diário de spread que o OMIE publica desde agosto de 2026 (base dos futuros de spread do OMIP): durações de 1, 2 e 4 horas (também 3, 6 e 8) e dois métodos, horas não consecutivas ou bloco contínuo.
+- Zona Portugal ou Espanha (os preços espanhóis passam a ser lidos do mesmo ficheiro do OMIE), até 4 anos de histórico, com indicadores (média, P10/P90, mínimo e máximo, valor teórico por MW com 1 ciclo por dia), gráfico diário com média móvel de 30 dias, gráfico e tabela mensais, tabela por ano civil e descarga em Excel.
+- Com uma simulação feita, compara mês a mês o spread realizado pela bateria (preço médio de descarga menos preço médio de carga no mercado diário) com o spread teórico para a duração da bateria, e a percentagem captada.
+
 ## 0.13.4 (2026-12-03)
 - Nova secção "Programação da bateria por mercado" no relatório Word (PT/EN) e nos resultados da aplicação: percentagem da potência da bateria programada em serviços de sistema (aFRR, mFRR), em mercados de energia (diário e intradiário), no consumo do local e na carga com PV, e quanto tempo fica sem programação, no 1.º ano.
 - Conta-se a potência atribuída a cada mercado em cada quarto de hora (MW·h): primeiro a carga e a descarga programadas, depois a banda de reserva adjudicada (aFRR só nas horas com oferta aceite). A tabela mostra também a energia descarregada e carregada por mercado, incluindo a energia ativada nas reservas, e um gráfico mensal com a repartição.

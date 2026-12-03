@@ -690,3 +690,68 @@ EN.update({
         "services (awarded band: aFRR only in hours with an accepted bid). Energy charged from PV is later sold "
         "on the market.",
 })
+
+# Spread do mercado diário (v0.13.5)
+EN.update({
+    "Spread do mercado diário (horas mais caras vs mais baratas)": "Day-ahead spread (most expensive vs cheapest hours)",
+    "Spread de cada dia = média dos preços das N horas mais caras menos média das N horas mais baratas "
+    "do mercado diário OMIE, com preços de 15 minutos. É a definição do indicador diário de spread que o "
+    "OMIE publica desde agosto de 2026 para Portugal e Espanha (durações de 1, 2 e 4 horas), base dos "
+    "futuros de spread do OMIP. Mostra o valor teórico que uma bateria de N horas pode captar com um "
+    "ciclo por dia, antes de perdas.":
+        "Daily spread = average price of the N most expensive hours minus average price of the N cheapest hours "
+        "of the OMIE day-ahead market, using 15-minute prices. This is the definition of the daily spread index "
+        "OMIE has published since August 2026 for Portugal and Spain (1, 2 and 4 hour durations), the basis of "
+        "OMIP's spread futures. It shows the theoretical value an N-hour battery can capture with one cycle a "
+        "day, before losses.",
+    "Calcular o spread do mercado diário": "Calculate the day-ahead spread",
+    "Zona do mercado diário": "Day-ahead zone", "Portugal": "Portugal", "Espanha": "Spain",
+    "Horas mais caras / mais baratas (N)": "Most expensive / cheapest hours (N)",
+    "O OMIE publica o indicador para 1, 2 e 4 horas. Use a duração da bateria.":
+        "OMIE publishes the index for 1, 2 and 4 hours. Use the battery duration.",
+    "Escolha das horas": "Hour selection", "Não consecutivos": "Non-consecutive", "Consecutivos": "Consecutive",
+    "Não consecutivos: os quartos de hora mais caros e mais baratos do dia, em qualquer "
+    "ordem. Consecutivos: o bloco contínuo de N horas mais caro e o mais barato.":
+        "Non-consecutive: the day's most expensive and cheapest quarter-hours, in any order. Consecutive: the "
+        "most expensive and the cheapest continuous block of N hours.",
+    "Anos de histórico": "Years of history",
+    "Períodos de 12 meses que terminam na data dos preços OMIE do passo 3.":
+        "12-month periods ending on the OMIE price date of step 3.",
+    "A obter os preços do mercado diário...": "Fetching day-ahead prices...",
+    "Não foi possível obter os preços do OMIE: {e}": "Could not fetch OMIE prices: {e}",
+    "Spread médio": "Average spread", "P10 / P90": "P10 / P90", "Mínimo / máximo": "Min / max",
+    "Valor teórico por MW (1 ciclo/dia)": "Theoretical value per MW (1 cycle/day)",
+    "Spread médio x N horas x 365 dias, por MW de potência, sem perdas nem limites de "
+    "ciclos. Serve de teto para a arbitragem no mercado diário.":
+        "Average spread x N hours x 365 days, per MW of power, with no losses or cycle limits. A ceiling for "
+        "day-ahead arbitrage.",
+    "Spread diário": "Daily spread", "Média móvel de 30 dias": "30-day moving average",
+    "Spread médio do mês": "Monthly average spread", "Máximo": "Maximum", "Mínimo": "Minimum",
+    "**Por mês**": "**By month**", "**Por ano civil**": "**By calendar year**",
+    "Anos incompletos mostram só os dias carregados (coluna Dias).":
+        "Incomplete years only show the loaded days (Days column).",
+    "Spread médio (EUR/MWh)": "Average spread (EUR/MWh)", "Spread mínimo (EUR/MWh)": "Minimum spread (EUR/MWh)",
+    "Spread máximo (EUR/MWh)": "Maximum spread (EUR/MWh)", "Mediana (EUR/MWh)": "Median (EUR/MWh)",
+    "Dias": "Days", "Mês": "Month", "Dia": "Day", "Diário": "Daily", "Mensal": "Monthly", "Anual": "Annual",
+    "Spread (EUR/MWh)": "Spread (EUR/MWh)",
+    "Média das horas mais caras (EUR/MWh)": "Average of most expensive hours (EUR/MWh)",
+    "Média das horas mais baratas (EUR/MWh)": "Average of cheapest hours (EUR/MWh)",
+    "**Bateria: spread realizado face ao spread teórico** (simulação atual, mercado diário PT)":
+        "**Battery: realised vs theoretical spread** (current simulation, PT day-ahead)",
+    "Variante com bateria": "Variant with battery",
+    "Spread teórico com N = duração da bateria ({h:.1f} h). Spread realizado = preço médio do "
+    "mercado diário nas descargas menos preço médio nas cargas, ponderados pela energia. Fica "
+    "abaixo do teórico por causa do limite de ciclos, do estado de carga, das reservas (aFRR/mFRR) "
+    "e do PV a carregar a bateria.":
+        "Theoretical spread with N = battery duration ({h:.1f} h). Realised spread = energy-weighted average "
+        "day-ahead price when discharging minus when charging. It is below the theoretical value because of the "
+        "cycle limit, state of charge, reserves (aFRR/mFRR) and PV charging the battery.",
+    "Preço médio de descarga (EUR/MWh)": "Average discharge price (EUR/MWh)",
+    "Preço médio de carga (EUR/MWh)": "Average charge price (EUR/MWh)",
+    "Spread realizado (EUR/MWh)": "Realised spread (EUR/MWh)", "Energia descarregada (MWh)": "Energy discharged (MWh)",
+    "Spread teórico (EUR/MWh)": "Theoretical spread (EUR/MWh)", "Captura (%)": "Capture (%)",
+    "Spread teórico": "Theoretical spread", "Spread realizado pela bateria": "Spread realised by the battery",
+    "A comparação com a bateria usa a zona Portugal (a da simulação).":
+        "The battery comparison uses the Portugal zone (the simulation's).",
+    "Descarregar spread (Excel)": "Download spread (Excel)",
+})

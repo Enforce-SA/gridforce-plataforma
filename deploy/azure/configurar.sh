@@ -4,7 +4,8 @@
 #   bash <(curl -sL https://raw.githubusercontent.com/enforce-sa/gridforce-plataforma/claude/project-thread-0hc4dy/deploy/azure/configurar.sh)
 #
 # Cria (ou atualiza, se já existirem):
-#   grupo de recursos gridforce-rg, Spain Central (o fornecedor pediu para evitar West Europe)
+#   grupo de recursos gridforce-rg em Spain Central (o fornecedor pediu para evitar West Europe);
+#   sem capacidade, tenta outro grupo em Spain Central, depois France Central e North Europe
 #   plano App Service Linux B2 gridforce-plan
 #   Web Apps gridforce-prd (imagem :producao) e gridforce-qua (imagem :qualidade)
 #   login obrigatório com contas Microsoft da Enforce (Easy Auth, Entra ID)
@@ -13,8 +14,6 @@
 
 set -u
 SUBSCRICAO="${SUBSCRICAO:-AzurePlan}"
-RG="gridforce-rg"
-LOC="spaincentral"
 PLANO="gridforce-plan"
 SKU="B2"
 IMAGEM="ghcr.io/enforce-sa/gridforce"
@@ -56,13 +55,30 @@ az provider register --namespace Microsoft.Web --wait >/dev/null 2>&1
 ok "Serviço App Service ativo na subscrição"
 
 # 4. Grupo de recursos e plano
-az group create -n "$RG" -l "$LOC" -o none && ok "Grupo de recursos $RG ($LOC)" || { erro "Grupo de recursos"; exit 1; }
-if az appservice plan show -g "$RG" -n "$PLANO" -o none 2>/dev/null; then
-  az appservice plan update -g "$RG" -n "$PLANO" --sku "$SKU" -o none
-else
-  az appservice plan create -g "$RG" -n "$PLANO" -l "$LOC" --is-linux --sku "$SKU" -o none || { erro "Plano $PLANO"; exit 1; }
+# Se Spain Central não tiver capacidade B2, tenta outro grupo na mesma região
+# (o Azure pode colocá-lo noutro centro) e depois France Central e North Europe.
+RG=""; LOC=""
+existe_plano() { az appservice plan show -g "$1" -n "$PLANO" -o none 2>/dev/null; }
+for cand in "gridforce-rg:spaincentral" "gridforce-es-rg:spaincentral" "gridforce-fr-rg:francecentral" "gridforce-ne-rg:northeurope"; do
+  IFS=: read -r CRG CLOC <<< "$cand"
+  if az group show -n "$CRG" -o none 2>/dev/null && existe_plano "$CRG"; then
+    RG="$CRG"; LOC="$CLOC"; az appservice plan update -g "$RG" -n "$PLANO" --sku "$SKU" -o none; break
+  fi
+  info "A tentar $CLOC (grupo $CRG)..."
+  az group create -n "$CRG" -l "$CLOC" -o none || continue
+  if az appservice plan create -g "$CRG" -n "$PLANO" -l "$CLOC" --is-linux --sku "$SKU" -o none 2>/tmp/gf_erro.txt; then
+    RG="$CRG"; LOC="$CLOC"; break
+  fi
+  info "Sem capacidade em $CLOC neste momento: $(head -c 120 /tmp/gf_erro.txt)"
+  if [ "$(az resource list -g "$CRG" --query 'length(@)' -o tsv)" = "0" ]; then
+    az group delete -n "$CRG" -y --no-wait -o none
+  fi
+done
+if [ -z "$RG" ]; then
+  erro "Nenhuma região tinha capacidade B2. Envie este ecrã ao Claude."
+  exit 1
 fi
-ok "Plano $PLANO ($SKU Linux)"
+ok "Grupo de recursos $RG, plano $PLANO ($SKU Linux) em $LOC"
 
 # 5. As duas aplicações
 for def in "${APPS[@]}"; do

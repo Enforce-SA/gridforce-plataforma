@@ -251,6 +251,10 @@ EN = {
     "Linear. Ex.: -2 reduz o seguro 2% do valor inicial por ano.": "Linear. E.g. -2 lowers insurance by 2% of the initial value per year.",
     "Comissão do agregador/BSP (% das receitas de serviços de sistema)": "Aggregator/BSP fee (% of balancing revenue)",
     "Escalada anual dos preços de mercado (%)": "Annual market price escalation (%)",
+    "Quebra anual dos preços de serviços de sistema (%)": "Annual decline of balancing service prices (%)",
+    "Quebra anual dos preços de serviços de sistema": "Annual decline of balancing service prices",
+    "Descida composta, por ano, dos preços de aFRR e mFRR (capacidade e ativação), por exemplo pela entrada de mais baterias nestes mercados. Soma-se à escalada anual: com 3% de escalada e 5% de quebra, os serviços de sistema descem cerca de 2% por ano. O 1.º ano fica com os preços atuais.":
+        "Compound yearly decline of aFRR and mFRR prices (capacity and activation), e.g. as more batteries enter these markets. It adds to the annual escalation: with 3% escalation and 5% decline, balancing services fall about 2% per year. Year 1 keeps current prices.",
     "Aplica-se a mercados, serviços de sistema e tarifas. O preço fixo (PPA) tem o seu próprio aumento.":
         "Applies to markets, balancing services and tariffs. The fixed price (PPA) has its own increase.",
     "Valor residual no fim (% do capex)": "Residual value at the end (% of capex)",

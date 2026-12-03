@@ -70,5 +70,5 @@ Para gravar uma nova versão ou um projeto novo a partir de um existente, usa **
 ## Limitações a ter presentes
 
 - O despacho da bateria usa **previsão perfeita** de preços. Os ganhos de mercado são por isso um limite superior. Na operação real ficam tipicamente abaixo.
-- Os preços dos serviços de sistema vêm da ENTSO-E para os últimos 12 meses e repetem-se nos anos seguintes com a escalada definida. Os preços de capacidade aFRR desceram muito desde junho de 2025. O campo "Ajuste dos preços de capacidade aFRR" serve para testar outros níveis.
+- Os preços dos serviços de sistema vêm da ENTSO-E para os últimos 12 meses e repetem-se nos anos seguintes com a escalada definida, menos a "Quebra anual dos preços de serviços de sistema" (no passo das finanças), que serve para refletir a descida esperada com a entrada de mais baterias nestes mercados. Os preços de capacidade aFRR desceram muito desde junho de 2025. O campo "Ajuste dos preços de capacidade aFRR" serve para testar outros níveis.
 - Com o modo rápido, os anos intermédios são interpolados.

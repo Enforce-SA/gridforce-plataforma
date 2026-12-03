@@ -98,6 +98,7 @@ def config_from_dict(d: dict) -> ProjectConfig:
         pcs_replace_eur_kw=_f(d, "Custo da substituição do PCS (EUR/kW)", 0.0),
         bsp_fee_pct=_f(d, "Comissão do agregador/BSP (%)", 0.0) / 100,
         price_escalation_yr=_f(d, "Escalada anual dos preços (%)", 0.0) / 100,
+        ancillary_decline_yr=_f(d, "Quebra anual dos preços de serviços de sistema (%)", 0.0) / 100,
         residual_value_pct=_f(d, "Valor residual (% do capex)", 0.0) / 100,
         bess_capex_eur_kwh=_f(d, "Capex bateria (EUR/kWh)", 509.05),
         bess_opex_eur_kwh_yr=_f(d, "Opex bateria (EUR/kWh/ano)", 0.0),

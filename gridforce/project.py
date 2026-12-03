@@ -92,6 +92,8 @@ class ProjectConfig:
     insurance_change_yr: float = 0.0          # variação linear anual, em % do valor inicial (ex.: -0.0212)
     bsp_fee_pct: float = 0.0                  # comissão do agregador/BSP sobre receitas de serviços de sistema
     price_escalation_yr: float = 0.0          # escalada anual dos preços de mercado e tarifas (composta)
+    ancillary_decline_yr: float = 0.0         # quebra anual dos preços de serviços de sistema (aFRR, mFRR), composta,
+                                              # além da escalada (ex.: mais baterias nos MSS fazem descer os preços)
     residual_value_pct: float = 0.0           # valor residual no fim do projeto, em % do capex
     # mercados
     arbitrage: bool = True
@@ -212,6 +214,15 @@ def _inputs(cfg: ProjectConfig):
     return idx, pv1, load, mkt, site, tar
 
 
+ANCILLARY_PREFIXES = ("aFRR", "mFRR")
+
+
+def ancillary_factor(cfg: ProjectConfig) -> np.ndarray:
+    """Fator anual dos preços de serviços de sistema: (1 - quebra) ** ano, com o 1.º ano = 1."""
+    d = float(getattr(cfg, "ancillary_decline_yr", 0.0) or 0.0)
+    return (1 - d) ** np.arange(cfg.years)
+
+
 def run_project(cfg: ProjectConfig, progress=None) -> ProjectResult:
     idx, pv1, load, mkt, site, tar = _inputs(cfg)
 
@@ -290,11 +301,19 @@ def run_project(cfg: ProjectConfig, progress=None) -> ProjectResult:
         ys = ys.reindex(range(cfg.years)).interpolate(method="index")
         ys.index = [cfg.start_year + i for i in ys.index]
         esc = (1 + cfg.price_escalation_yr) ** np.arange(cfg.years)
+        anc = ancillary_factor(cfg)
         ppa_col = "Venda PV a preço fixo (PPA)"
+        # a quebra dos serviços de sistema aplica-se às receitas com o despacho de cada ano simulado
+        # (não volta a otimizar a bateria; como nas sensibilidades, fica do lado prudente)
+        col_f = {c_: (1.0 if c_ == ppa_col else esc * (anc if c_.startswith(ANCILLARY_PREFIXES) else 1.0))
+                 for c_ in ys.columns}
         for c_ in ys.columns:
-            if c_ != ppa_col:
-                ys[c_] = ys[c_].values * esc
-        net_vs_base = (ys.sum(axis=1).values - base_net * esc).tolist()
+            ys[c_] = ys[c_].values * col_f[c_]
+        base_y = pd.DataFrame({c_: base_st.get(c_, 0.0) * np.broadcast_to(col_f[c_], (cfg.years,))
+                               for c_ in ys.columns}, index=ys.index)
+        if ppa_col in base_y:
+            base_y[ppa_col] = 0.0
+        net_vs_base = (ys.sum(axis=1).values - base_y.sum(axis=1).values).tolist()
         capex_equip = (v.capex_eur if v.capex_eur is not None
                        else v.pv_kwp * cfg.pv_capex_eur_kwp + v.bess_kwh * cfg.bess_capex_eur_kwh)
         capex = capex_equip + cfg.licensing_capex_eur + cfg.other_capex_eur
@@ -374,10 +393,7 @@ def run_project(cfg: ProjectConfig, progress=None) -> ProjectResult:
                 "VAL do acionista (EUR)": fin["equity_npv"],
                 "DSCR mínimo": fin["min_dscr"], "DSCR médio": fin["avg_dscr"],
             })
-        base_y = pd.DataFrame({c_: [base_st.get(c_, 0.0)] * cfg.years for c_ in ys.columns}, index=ys.index)
-        if ppa_col in base_y:
-            base_y[ppa_col] = 0.0
-        delta = ys - base_y.mul(esc, axis=0)
+        delta = ys - base_y
         parts = dict(delta=delta, capex=capex, opex_y=np.asarray(opex_y, dtype=float), repl=repl,
                      residual=residual, discount_rate=cfg.discount_rate, start_year=cfg.start_year)
         results.append(VariantResult(v, metrics, ys, ic["cashflows"], e1, d1, annual, parts,
@@ -429,10 +445,12 @@ def rates_table(cfg: ProjectConfig, mkt, site, tar) -> pd.DataFrame:
     esc = (1 + cfg.price_escalation_yr) ** yrs
     rows = []
 
+    anc = ancillary_factor(cfg)
+
     def add(item, unit, v0, path=None):
         if v0 is None and path is None:
             return
-        vals = path if path is not None else v0 * esc
+        vals = path if path is not None else v0 * esc * (anc if item.startswith(ANCILLARY_PREFIXES) else 1.0)
         rows.append({"Item": item, "Unidade": unit, **{cfg.start_year + i: float(x) for i, x in enumerate(vals)}})
     add("Mercado diário - preço médio", "EUR/MWh", avg(mkt.day_ahead))
     if mkt.intraday is not None:

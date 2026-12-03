@@ -662,6 +662,8 @@ def to_docx(res, vname: str, buf, price_scen: dict | None = None, sens_pct: floa
                        f"{num(cfg.mfrr_up_cap_eur_mw_h, 2)} / {num(cfg.mfrr_dn_cap_eur_mw_h, 2)}")]
         if cfg.bsp_fee_pct:
             pairs.append((T("Comissão do agregador (BSP)"), pct(cfg.bsp_fee_pct, 1)))
+        if getattr(cfg, "ancillary_decline_yr", 0.0):
+            pairs.append((T("Quebra anual dos preços de serviços de sistema"), pct(cfg.ancillary_decline_yr, 1)))
         kv_table(doc, pairs)
     if res.audit:
         heading(doc, T("Auditoria da execução"), 2)

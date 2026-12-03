@@ -649,6 +649,13 @@ with tab_mkt:
                                   value=P("Comissão do agregador/BSP (%)", 0.0), min_value=0.0, max_value=100.0) / 100
         esc = st.number_input(T("Escalada anual dos preços de mercado (%)"), value=P("Escalada anual dos preços (%)", 0.0),
                               help=T("Aplica-se a mercados, serviços de sistema e tarifas. O preço fixo (PPA) tem o seu próprio aumento.")) / 100
+        anc_dec = st.number_input(T("Quebra anual dos preços de serviços de sistema (%)"),
+                                  value=P("Quebra anual dos preços de serviços de sistema (%)", 0.0),
+                                  min_value=0.0, max_value=50.0, step=0.5,
+                                  help=T("Descida composta, por ano, dos preços de aFRR e mFRR (capacidade e ativação), "
+                                         "por exemplo pela entrada de mais baterias nestes mercados. Soma-se à escalada "
+                                         "anual: com 3% de escalada e 5% de quebra, os serviços de sistema descem cerca "
+                                         "de 2% por ano. O 1.º ano fica com os preços atuais.")) / 100
         resid = st.number_input(T("Valor residual no fim (% do capex)"), value=P("Valor residual (% do capex)", 0.0),
                                 min_value=0.0, max_value=100.0) / 100
         emf = st.number_input(T("Fator de emissões da rede (g CO2/kWh)"), value=P("Fator de emissões da rede (g CO2/kWh)", 470.0),
@@ -788,7 +795,7 @@ def _current_project() -> dict:
         "Fator de emissões da rede (g CO2/kWh)": emf, "Cenário": scenario,
         "Crescimento anual do O&M (%)": om_esc * 100, "Seguro no 1.º ano (EUR/ano)": ins,
         "Variação anual do seguro (% do valor inicial)": ins_chg * 100, "Comissão do agregador/BSP (%)": bsp_fee * 100,
-        "Escalada anual dos preços (%)": esc * 100, "Valor residual (% do capex)": resid * 100,
+        "Escalada anual dos preços (%)": esc * 100, "Quebra anual dos preços de serviços de sistema (%)": anc_dec * 100, "Valor residual (% do capex)": resid * 100,
         "Imposto sobre lucros (%)": tax * 100, "Amortização fiscal (anos)": int(dep_y),
         "Dívida (% do capex)": debt_pct * 100, "Taxa de juro da dívida (%)": debt_rate * 100,
         "Prazo da dívida (anos)": int(debt_ten), "Reembolso": debt_kind, "DSCR mínimo": dscr_min,
@@ -895,7 +902,7 @@ if run:
         bess_eta_charge=eta_c or None, bess_eta_discharge=eta_d or None, bess_availability=avail,
         bess_aux_kw_per_mw=aux, bess_deg_mode="ciclos" if deg_mode.startswith("Por ciclos") else "linear",
         bess_cal_fade_yr=cal, bess_cycle_fade_per_efc=cyc, bess_eol_pct=eol, bess_augment=aug,
-        bess_augment_eur_kwh=aug_cost, pcs_replace_year=int(pcs_y), pcs_replace_eur_kw=pcs_c, bsp_fee_pct=bsp_fee, price_escalation_yr=esc, residual_value_pct=resid,
+        bess_augment_eur_kwh=aug_cost, pcs_replace_year=int(pcs_y), pcs_replace_eur_kw=pcs_c, bsp_fee_pct=bsp_fee, price_escalation_yr=esc, ancillary_decline_yr=anc_dec, residual_value_pct=resid,
         arbitrage=arbitrage, afrr=afrr, afrr_act_rate=act, afrr_duration_h=dur, afrr_acceptance=acc, afrr_cap_scale=cap_scale,
         intraday=intra, intraday_capture=capt, mfrr=mfrr, mfrr_up_act_rate=m_up, mfrr_dn_act_rate=m_dn,
         mfrr_up_cap_eur_mw_h=m_cap_up, mfrr_dn_cap_eur_mw_h=m_cap_dn,

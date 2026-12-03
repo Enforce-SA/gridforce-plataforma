@@ -251,6 +251,10 @@ EN = {
     "Linear. Ex.: -2 reduz o seguro 2% do valor inicial por ano.": "Linear. E.g. -2 lowers insurance by 2% of the initial value per year.",
     "Comissão do agregador/BSP (% das receitas de serviços de sistema)": "Aggregator/BSP fee (% of balancing revenue)",
     "Escalada anual dos preços de mercado (%)": "Annual market price escalation (%)",
+    "Quebra anual dos preços de serviços de sistema (%)": "Annual decline of balancing service prices (%)",
+    "Quebra anual dos preços de serviços de sistema": "Annual decline of balancing service prices",
+    "Descida composta, por ano, dos preços de aFRR e mFRR (capacidade e ativação), por exemplo pela entrada de mais baterias nestes mercados. Soma-se à escalada anual: com 3% de escalada e 5% de quebra, os serviços de sistema descem cerca de 2% por ano. O 1.º ano fica com os preços atuais.":
+        "Compound yearly decline of aFRR and mFRR prices (capacity and activation), e.g. as more batteries enter these markets. It adds to the annual escalation: with 3% escalation and 5% decline, balancing services fall about 2% per year. Year 1 keeps current prices.",
     "Aplica-se a mercados, serviços de sistema e tarifas. O preço fixo (PPA) tem o seu próprio aumento.":
         "Applies to markets, balancing services and tariffs. The fixed price (PPA) has its own increase.",
     "Valor residual no fim (% do capex)": "Residual value at the end (% of capex)",
@@ -648,4 +652,41 @@ EN.update({
     "na tabela do separador 4 (põe 0 kW para uma variante só com PV).":
         "Capacity = power x duration. The battery size belongs to each variant: it can also be changed in the "
         "table in tab 4 (set 0 kW for a PV-only variant).",
+})
+
+EN.update({
+    "Programação da bateria por mercado": "Battery scheduling by market",
+    "Mercado diário": "Day-ahead market", "Carga com PV": "Charging from PV", "Sem programação": "Unscheduled",
+    "Serviços de sistema": "Ancillary services", "Mercados de energia": "Energy markets",
+    "MW·h no 1.º ano": "MW·h in year 1", "% do tempo x potência": "% of time x power",
+    "% da programação": "% of scheduled", "Energia descarregada (MWh)": "Energy discharged (MWh)",
+    "Energia carregada (MWh)": "Energy charged (MWh)", "Mercado": "Market", "Grupo": "Group",
+    "MW·h": "MW·h", "% do tempo": "% of time", "MWh descarregados": "MWh discharged", "MWh carregados": "MWh charged",
+    "% da potência da bateria": "% of battery power", "Sem programação (% do tempo)": "Unscheduled (% of time)", "Variante    ": "Variant",
+    "Percentagem da potência programada (MW·h) no 1.º ano.": "Share of scheduled power (MW·h) in year 1.",
+    "Percentagem do tempo x potência em que a bateria não tem programação.":
+        "Share of time x power in which the battery has no schedule.",
+    "No 1.º ano, {ss} da potência programada da bateria fica em serviços de sistema e {md} em "
+    "mercados de energia (diário e intradiário). A bateria fica sem programação {idle} do tempo.":
+        "In year 1, {ss} of the battery's scheduled power goes to ancillary services and {md} to energy markets "
+        "(day-ahead and intraday). The battery is unscheduled {idle} of the time.",
+    "Potência da bateria atribuída a cada mercado em cada quarto de hora, somada no 1.º ano (MW·h). "
+    "A carga e a descarga programadas contam primeiro; a potência que sobra pode ficar reservada "
+    "para serviços de sistema (banda adjudicada: aFRR só nas horas com oferta aceite). "
+    "\"% do tempo\" é sobre toda a potência disponível; \"% da programação\" exclui a parte sem "
+    "programação. A energia carregada com PV é depois vendida no mercado. As MWh descarregadas e "
+    "carregadas incluem a energia ativada nas reservas.":
+        "Battery power allocated to each market in every quarter-hour, summed over year 1 (MW·h). "
+        "Scheduled charging and discharging count first; the remaining power can be reserved for ancillary "
+        "services (awarded band: aFRR only in hours with an accepted bid). \"% of time\" is over all available "
+        "power; \"% of scheduled\" excludes the unscheduled part. Energy charged from PV is later sold on the "
+        "market. MWh discharged and charged include the energy activated in reserves.",
+    "Repartição mensal da potência da bateria por mercado no 1.º ano.":
+        "Monthly split of battery power by market in year 1.",
+    "A carga e a descarga programadas contam primeiro; a potência que sobra pode ficar "
+    "reservada para serviços de sistema (banda adjudicada: aFRR só nas horas com oferta "
+    "aceite). A energia carregada com PV é depois vendida no mercado.":
+        "Scheduled charging and discharging count first; the remaining power can be reserved for ancillary "
+        "services (awarded band: aFRR only in hours with an accepted bid). Energy charged from PV is later sold "
+        "on the market.",
 })

@@ -3,6 +3,15 @@
 Cada versão publicada em Produção tem um número (maior.menor.correção), a data e a descrição das alterações.
 As alterações são primeiro publicadas e testadas no ambiente de Qualidade.
 
+## 0.13.4 (2026-12-03)
+- Nova secção "Programação da bateria por mercado" no relatório Word (PT/EN) e nos resultados da aplicação: percentagem da potência da bateria programada em serviços de sistema (aFRR, mFRR), em mercados de energia (diário e intradiário), no consumo do local e na carga com PV, e quanto tempo fica sem programação, no 1.º ano.
+- Conta-se a potência atribuída a cada mercado em cada quarto de hora (MW·h): primeiro a carga e a descarga programadas, depois a banda de reserva adjudicada (aFRR só nas horas com oferta aceite). A tabela mostra também a energia descarregada e carregada por mercado, incluindo a energia ativada nas reservas, e um gráfico mensal com a repartição.
+
+## 0.13.3 (2026-12-03)
+- Novo campo "Quebra anual dos preços de serviços de sistema (%)", junto à escalada anual dos preços (0% por omissão). Reduz todos os anos, de forma composta, os preços de aFRR e mFRR (capacidade e ativação), para refletir a descida esperada com a entrada de mais baterias nestes mercados. Soma-se à escalada: com 3% de escalada e 5% de quebra, os serviços de sistema descem cerca de 2% por ano. O 1.º ano fica com os preços atuais.
+- A quebra aparece no value stack anual, no cashflow, nas sensibilidades, na tabela "Preços aplicados por ano" e no relatório Word, e fica gravada no projeto. Projetos já gravados abrem com 0% (mesmos resultados).
+- O despacho da bateria de cada ano não é re-otimizado com os preços mais baixos (como nas sensibilidades), por isso o resultado fica do lado prudente.
+
 ## 0.13.2 (2026-12-02)
 - mFRR: a banda (capacidade) passa a ser valorizada. A ENTSO-E e a página de Serviços de Sistema da REN não publicam o preço da banda mFRR, que é contratada pela REN em leilões mensais e trimestrais convocados pela ERSE (produto específico BmFRR, só a subir). Novo campo "Preço de capacidade mFRR a subir (EUR/MW/h)" com valor por omissão de 36 EUR/MW/h: média de agosto a novembro de 2026, calculada a partir do custo mensal da banda mFRR publicado pela REN e dos 330 MW leiloados (180 MW trimestrais + 150 MW mensais; preços de reserva da ERSE de 10 e 8 EUR/MW por quarto de hora). Existe também o campo "a descer", com 0 por omissão e uma ajuda a explicar porquê: em Portugal não há banda mFRR a descer (a mFRR a descer é valorizada só pela energia ativada).
 - Como os contratos são por um valor fixo de MW em todos os quartos de hora, a banda mFRR oferecida pela bateria fica constante em cada janela de otimização (semana ou dia).

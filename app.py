@@ -34,6 +34,8 @@ from gridforce.data.pvgis import MOUNTING_DEFAULT, MOUNTINGS
 from gridforce.data.load import load_template_xlsx, normalize_load, parse_load_file
 from gridforce.presets import CAPEX_MODES, capex_mode, config_from_dict, portfolio_excel, portfolio_table, scenario_comparison
 from gridforce.project import compare as compare_variants
+from gridforce.project import bess_market_alloc, bess_market_groups, bess_market_split
+from gridforce.report import MARKET_COLORS
 from gridforce import sensitivity as sens
 from gridforce import spread as spr
 from gridforce.data.omie import day_ahead_prices
@@ -652,6 +654,13 @@ with tab_mkt:
                                   value=P("Comissão do agregador/BSP (%)", 0.0), min_value=0.0, max_value=100.0) / 100
         esc = st.number_input(T("Escalada anual dos preços de mercado (%)"), value=P("Escalada anual dos preços (%)", 0.0),
                               help=T("Aplica-se a mercados, serviços de sistema e tarifas. O preço fixo (PPA) tem o seu próprio aumento.")) / 100
+        anc_dec = st.number_input(T("Quebra anual dos preços de serviços de sistema (%)"),
+                                  value=P("Quebra anual dos preços de serviços de sistema (%)", 0.0),
+                                  min_value=0.0, max_value=50.0, step=0.5,
+                                  help=T("Descida composta, por ano, dos preços de aFRR e mFRR (capacidade e ativação), "
+                                         "por exemplo pela entrada de mais baterias nestes mercados. Soma-se à escalada "
+                                         "anual: com 3% de escalada e 5% de quebra, os serviços de sistema descem cerca "
+                                         "de 2% por ano. O 1.º ano fica com os preços atuais.")) / 100
         resid = st.number_input(T("Valor residual no fim (% do capex)"), value=P("Valor residual (% do capex)", 0.0),
                                 min_value=0.0, max_value=100.0) / 100
         emf = st.number_input(T("Fator de emissões da rede (g CO2/kWh)"), value=P("Fator de emissões da rede (g CO2/kWh)", 470.0),
@@ -791,7 +800,7 @@ def _current_project() -> dict:
         "Fator de emissões da rede (g CO2/kWh)": emf, "Cenário": scenario,
         "Crescimento anual do O&M (%)": om_esc * 100, "Seguro no 1.º ano (EUR/ano)": ins,
         "Variação anual do seguro (% do valor inicial)": ins_chg * 100, "Comissão do agregador/BSP (%)": bsp_fee * 100,
-        "Escalada anual dos preços (%)": esc * 100, "Valor residual (% do capex)": resid * 100,
+        "Escalada anual dos preços (%)": esc * 100, "Quebra anual dos preços de serviços de sistema (%)": anc_dec * 100, "Valor residual (% do capex)": resid * 100,
         "Imposto sobre lucros (%)": tax * 100, "Amortização fiscal (anos)": int(dep_y),
         "Dívida (% do capex)": debt_pct * 100, "Taxa de juro da dívida (%)": debt_rate * 100,
         "Prazo da dívida (anos)": int(debt_ten), "Reembolso": debt_kind, "DSCR mínimo": dscr_min,
@@ -898,7 +907,7 @@ if run:
         bess_eta_charge=eta_c or None, bess_eta_discharge=eta_d or None, bess_availability=avail,
         bess_aux_kw_per_mw=aux, bess_deg_mode="ciclos" if deg_mode.startswith("Por ciclos") else "linear",
         bess_cal_fade_yr=cal, bess_cycle_fade_per_efc=cyc, bess_eol_pct=eol, bess_augment=aug,
-        bess_augment_eur_kwh=aug_cost, pcs_replace_year=int(pcs_y), pcs_replace_eur_kw=pcs_c, bsp_fee_pct=bsp_fee, price_escalation_yr=esc, residual_value_pct=resid,
+        bess_augment_eur_kwh=aug_cost, pcs_replace_year=int(pcs_y), pcs_replace_eur_kw=pcs_c, bsp_fee_pct=bsp_fee, price_escalation_yr=esc, ancillary_decline_yr=anc_dec, residual_value_pct=resid,
         arbitrage=arbitrage, afrr=afrr, afrr_act_rate=act, afrr_duration_h=dur, afrr_acceptance=acc, afrr_cap_scale=cap_scale,
         intraday=intra, intraday_capture=capt, mfrr=mfrr, mfrr_up_act_rate=m_up, mfrr_dn_act_rate=m_dn,
         mfrr_up_cap_eur_mw_h=m_cap_up, mfrr_dn_cap_eur_mw_h=m_cap_dn,
@@ -1231,6 +1240,47 @@ with tab_res:
                         link=dict(source=src, target=tgt, value=val, color="rgba(174,192,0,0.35)"),
                         valueformat=",.0f", valuesuffix=" MWh"))
                     fig.update_layout(height=380, margin=dict(t=20, b=20))
+                    st.plotly_chart(_style(fig), width="stretch")
+
+        # ---------------------------------------------- programação da bateria por mercado
+        _bv = [x for x in res.variants if x.variant.bess_kwh > 0 and x.variant.bess_kw > 0]
+        if _bv:
+            st.subheader(T("Programação da bateria por mercado"))
+            _bn = [x.variant.name for x in _bv]
+            vname_m = st.selectbox(T("Variante    "), _bn, index=_bn.index(best["Variante"]) if best["Variante"] in _bn else 0,
+                                   key="mkt_pick")
+            rm = next(x for x in _bv if x.variant.name == vname_m)
+            spl = bess_market_split(rm.dispatch_y1, res.config, rm.variant.bess_kw)
+            if spl is not None:
+                grp = bess_market_groups(spl)
+                gcols = st.columns(len(grp) + 1)
+                for col_, (g_, x_) in zip(gcols, grp.iterrows()):
+                    col_.metric(T(g_), f"{x_['% da programação']:,.1f}%", help=T("Percentagem da potência programada (MW·h) no 1.º ano."))
+                gcols[-1].metric(T("Sem programação (% do tempo)"), f"{spl.loc['Sem programação', '% do tempo x potência']:,.1f}%",
+                                 help=T("Percentagem do tempo x potência em que a bateria não tem programação."))
+                c1, c2 = st.columns([1, 1])
+                with c1:
+                    st.dataframe(TD(spl.rename(index=T)), width="stretch",
+                                 column_config={T("MW·h no 1.º ano"): st.column_config.NumberColumn(format="%.0f"),
+                                                T("% do tempo x potência"): st.column_config.NumberColumn(format="%.1f%%"),
+                                                T("% da programação"): st.column_config.NumberColumn(format="%.1f%%"),
+                                                T("Energia descarregada (MWh)"): st.column_config.NumberColumn(format="%.0f"),
+                                                T("Energia carregada (MWh)"): st.column_config.NumberColumn(format="%.0f")})
+                    st.caption(T("A carga e a descarga programadas contam primeiro; a potência que sobra pode ficar "
+                                 "reservada para serviços de sistema (banda adjudicada: aFRR só nas horas com oferta "
+                                 "aceite). A energia carregada com PV é depois vendida no mercado."))
+                with c2:
+                    al = bess_market_alloc(rm.dispatch_y1, res.config, rm.variant.bess_kw)
+                    al.index = al.index.tz_localize(None) if al.index.tz is not None else al.index
+                    mm = al.resample("MS").sum()
+                    mm = 100 * mm.div(mm.sum(axis=1).replace(0, np.nan), axis=0).fillna(0)
+                    fig = go.Figure()
+                    for c_ in mm.columns:
+                        if mm[c_].sum() > 0.05:
+                            fig.add_bar(x=mm.index.strftime("%m/%y"), y=mm[c_], name=T(c_),
+                                        marker_color=MARKET_COLORS.get(c_))
+                    fig.update_layout(barmode="stack", yaxis_title=T("% da potência da bateria"), yaxis_range=[0, 100])
+                    _legend_below(fig, height=360)
                     st.plotly_chart(_style(fig), width="stretch")
 
         st.subheader(T("Relatório e exportação"))

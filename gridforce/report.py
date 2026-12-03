@@ -28,6 +28,7 @@ from docx.shared import Cm, Pt, RGBColor  # noqa: E402
 from . import i18n  # noqa: E402
 from . import sensitivity as sens  # noqa: E402
 from .i18n import T  # noqa: E402
+from .project import bess_market_alloc, bess_market_groups, bess_market_split  # noqa: E402
 from .version import DATE, VERSION  # noqa: E402
 
 LOGO = Path(__file__).resolve().parent.parent / "assets" / "enforce_logo.png"
@@ -38,6 +39,10 @@ ZEBRA = "F3F5EF"
 # paleta categórica validada (fundo branco); a ordem é fixa
 COLORS = ["#5C8831", "#2a78d6", "#eb6834", "#AEC000", "#6250d6", "#eda100"]
 POS, NEG = "#5C8831", "#eb6834"
+# cores fixas por mercado na repartição da bateria (iguais na aplicação)
+MARKET_COLORS = {"Mercado diário": "#2a78d6", "Mercado intradiário": "#AEC000", "aFRR": "#6250d6",
+                 "mFRR": "#eda100", "Consumo do local": "#eb6834", "Carga com PV": "#5C8831",
+                 "Sem programação": "#C9CEC4"}
 INK, SUB, GRID = "#1F2A1C", "#5F6B5C", "#E3E6DF"
 
 plt.rcParams.update({
@@ -283,6 +288,27 @@ def _stack_chart(rows: list[tuple[str, float]]):
     return fig
 
 
+def _market_chart(al: pd.DataFrame):
+    """Repartição mensal da potência da bateria por mercado (% do tempo x potência)."""
+    a = al.copy()
+    a.index = a.index.tz_localize(None) if a.index.tz is not None else a.index
+    m = a.resample("MS").sum()
+    m = 100 * m.div(m.sum(axis=1).replace(0, np.nan), axis=0).fillna(0)
+    m = m[[c for c in m.columns if m[c].sum() > 0.05]]
+    x = np.arange(len(m))
+    fig, ax = plt.subplots(figsize=(7.5, 3.2))
+    bottom = np.zeros(len(m))
+    for c in m.columns:
+        ax.bar(x, m[c].values, 0.75, bottom=bottom, label=T(c), color=MARKET_COLORS.get(c, SUB))
+        bottom += m[c].values
+    ax.set_xticks(x, [d.strftime("%m/%y") for d in m.index])
+    ax.set_ylim(0, 100)
+    ax.set_ylabel(T("% da potência da bateria"))
+    ax.grid(axis="x", visible=False)
+    _legend_below(fig, ax, ncol=4)
+    return fig
+
+
 def _cum_chart(res, vname: str):
     fig, ax = plt.subplots(figsize=(7.5, 3.2))
     r0 = res.config.discount_rate
@@ -511,6 +537,34 @@ def to_docx(res, vname: str, buf, price_scen: dict | None = None, sens_pct: floa
         figure(doc, _stack_chart(srows))
         caption(doc, T("Contributo de cada fonte de valor para o ganho do 1.º ano face à base."))
 
+    split = bess_market_split(r.dispatch_y1, cfg, v.bess_kw) if has_bess else None
+    if split is not None:
+        heading(doc, T("Programação da bateria por mercado"), 2)
+        grp = bess_market_groups(split)
+        ss = float(grp["% da programação"].get("Serviços de sistema", 0.0))
+        en_ = float(grp["% da programação"].get("Mercados de energia", 0.0))
+        para(doc, T("No 1.º ano, {ss} da potência programada da bateria fica em serviços de sistema e {md} em "
+                    "mercados de energia (diário e intradiário). A bateria fica sem programação {idle} do tempo.").format(
+            ss=f"{num(ss, 1)}%", md=f"{num(en_, 1)}%",
+            idle=f"{num(split.loc['Sem programação', '% do tempo x potência'], 1)}%"))
+        rows = [[T(i), num(x["MW·h no 1.º ano"], 0), f"{num(x['% do tempo x potência'], 1)}%",
+                 "" if _nan(x["% da programação"]) else f"{num(x['% da programação'], 1)}%",
+                 num(x["Energia descarregada (MWh)"], 0), num(x["Energia carregada (MWh)"], 0)]
+                for i, x in split.iterrows()]
+        table(doc, [T("Mercado"), T("MW·h"), T("% do tempo"), T("% da programação"), T("MWh descarregados"),
+                    T("MWh carregados")], rows, widths=[4.6, 2.2, 2.2, 2.6, 2.6, 2.4], size=8)
+        table(doc, [T("Grupo"), T("MW·h"), T("% do tempo"), T("% da programação")],
+              [[T(i), num(x["MW·h no 1.º ano"], 0), f"{num(x['% do tempo x potência'], 1)}%",
+                f"{num(x['% da programação'], 1)}%"] for i, x in grp.iterrows()], widths=[6, 3, 3, 3.5])
+        caption(doc, T("Potência da bateria atribuída a cada mercado em cada quarto de hora, somada no 1.º ano (MW·h). "
+                       "A carga e a descarga programadas contam primeiro; a potência que sobra pode ficar reservada "
+                       "para serviços de sistema (banda adjudicada: aFRR só nas horas com oferta aceite). "
+                       "\"% do tempo\" é sobre toda a potência disponível; \"% da programação\" exclui a parte sem "
+                       "programação. A energia carregada com PV é depois vendida no mercado. As MWh descarregadas e "
+                       "carregadas incluem a energia ativada nas reservas."))
+        figure(doc, _market_chart(bess_market_alloc(r.dispatch_y1, cfg, v.bess_kw)))
+        caption(doc, T("Repartição mensal da potência da bateria por mercado no 1.º ano."))
+
     heading(doc, T("Cashflow descontado acumulado"), 2)
     figure(doc, _cum_chart(res, vname))
     caption(doc, T("Cashflow do projeto face à base, descontado à taxa de {r} e acumulado, para todas as variantes. "
@@ -662,6 +716,8 @@ def to_docx(res, vname: str, buf, price_scen: dict | None = None, sens_pct: floa
                        f"{num(cfg.mfrr_up_cap_eur_mw_h, 2)} / {num(cfg.mfrr_dn_cap_eur_mw_h, 2)}")]
         if cfg.bsp_fee_pct:
             pairs.append((T("Comissão do agregador (BSP)"), pct(cfg.bsp_fee_pct, 1)))
+        if getattr(cfg, "ancillary_decline_yr", 0.0):
+            pairs.append((T("Quebra anual dos preços de serviços de sistema"), pct(cfg.ancillary_decline_yr, 1)))
         kv_table(doc, pairs)
     if res.audit:
         heading(doc, T("Auditoria da execução"), 2)

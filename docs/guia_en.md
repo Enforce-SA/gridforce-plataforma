@@ -70,5 +70,5 @@ To save a new version or a new project from an existing one, use **Save as...** 
 ## Limitations to keep in mind
 
 - Battery dispatch uses **perfect price foresight**, so market gains are an upper bound. In real operation they are typically lower.
-- Ancillary service prices come from ENTSO-E for the last 12 months and are repeated in later years with the chosen escalation. aFRR capacity prices have dropped sharply since June 2025. The "aFRR capacity price adjustment" field lets you test other levels.
+- Ancillary service prices come from ENTSO-E for the last 12 months and are repeated in later years with the chosen escalation, less the "Annual decline of balancing service prices" (in the finance inputs), which reflects the expected fall as more batteries enter these markets. aFRR capacity prices have dropped sharply since June 2025. The "aFRR capacity price adjustment" field lets you test other levels.
 - In fast mode, the intermediate years are interpolated.

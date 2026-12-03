@@ -15,7 +15,7 @@
 set -u
 SUBSCRICAO="${SUBSCRICAO:-AzurePlan}"
 PLANO="gridforce-plan"
-SKU="B2"
+SKU="${SKU:-B2}"
 IMAGEM="ghcr.io/enforce-sa/gridforce"
 APPS=("gridforce-prd:producao:projetos" "gridforce-qua:qualidade:projetos_qualidade")
 

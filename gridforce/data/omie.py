@@ -25,17 +25,21 @@ _year_cache: dict[int, dict[str, str]] = {}
 _year_lock = threading.Lock()
 
 
-def _parse_day(day: dt.date, text: str) -> list[tuple[dt.date, int, float]]:
+ZONE_COL = {"PT": 5, "ES": 4}  # colunas do ficheiro marginalpdbcpt: ano;mês;dia;período;preço ES;preço PT
+
+
+def _parse_day(day: dt.date, text: str, zone: str = "PT") -> list[tuple[dt.date, int, float]]:
     rows = []
+    col = ZONE_COL[zone]
     for line in text.splitlines():
         parts = line.strip().split(";")
         if len(parts) < 6 or not parts[0].isdigit():
             continue
-        rows.append((day, int(parts[3]), float(parts[5])))  # coluna 5 = preço PT
+        rows.append((day, int(parts[3]), float(parts[col])))
     return rows
 
 
-def _from_year_zip(day: dt.date) -> list[tuple[dt.date, int, float]]:
+def _from_year_zip(day: dt.date, zone: str = "PT") -> list[tuple[dt.date, int, float]]:
     """Os anos já fechados deixam de estar disponíveis dia a dia e passam para um zip anual."""
     with _year_lock:
         if day.year not in _year_cache:
@@ -51,21 +55,21 @@ def _from_year_zip(day: dt.date) -> list[tuple[dt.date, int, float]]:
         files = _year_cache[day.year]
     for n, txt in files.items():
         if f"_{day:%Y%m%d}." in n:
-            return _parse_day(day, txt)
+            return _parse_day(day, txt, zone)
     return []
 
 
-def _fetch_day(day: dt.date, retries: int = 4) -> list[tuple[dt.date, int, float]] | None:
+def _fetch_day(day: dt.date, retries: int = 4, zone: str = "PT") -> list[tuple[dt.date, int, float]] | None:
     for attempt in range(retries):
         try:
             r = requests.get(URL.format(d=day), timeout=30)
             if r.status_code >= 500:
                 r.raise_for_status()
-            rows = _parse_day(day, r.text) if r.ok else []
+            rows = _parse_day(day, r.text, zone) if r.ok else []
             if rows:
                 return rows
             if r.status_code == 404 or r.text.lstrip().startswith("<"):  # página HTML: o ficheiro diário já não existe
-                return _from_year_zip(day) or None
+                return _from_year_zip(day, zone) or None
         except requests.RequestException:
             pass
         time.sleep(2 ** attempt)
@@ -87,18 +91,19 @@ def _day_to_15min(day: dt.date, rows: list[tuple[dt.date, int, float]]) -> pd.Se
     return pd.Series(vals, index=idx, name="omie_pt_eur_mwh")
 
 
-def day_ahead_prices(start: dt.date, end: dt.date, cache_dir: Path | str | None = None) -> pd.Series:
-    """Preços PT do mercado diário entre start e end (inclusive), 15 min."""
+def day_ahead_prices(start: dt.date, end: dt.date, cache_dir: Path | str | None = None,
+                     zone: str = "PT") -> pd.Series:
+    """Preços do mercado diário entre start e end (inclusive), 15 min. zone = "PT" (por omissão) ou "ES"."""
     cache = None
     if cache_dir:
-        cache = Path(cache_dir) / f"omie_pt_{start:%Y%m%d}_{end:%Y%m%d}.csv"
+        cache = Path(cache_dir) / f"omie_{zone.lower()}_{start:%Y%m%d}_{end:%Y%m%d}.csv"
         if cache.exists():
             s = pd.read_csv(cache, index_col=0).iloc[:, 0]
             s.index = pd.to_datetime(s.index, utc=True).tz_convert("Europe/Lisbon")
             return s
     days = [start + dt.timedelta(days=i) for i in range((end - start).days + 1)]
     with ThreadPoolExecutor(max_workers=8) as ex:
-        results = list(ex.map(_fetch_day, days))
+        results = list(ex.map(lambda d: _fetch_day(d, zone=zone), days))
     missing = [d for d, r in zip(days, results) if not r]
     if len(missing) > 5:
         raise RuntimeError(f"OMIE: falhou o download de {len(missing)} dias (ex.: {missing[0]})")
@@ -110,7 +115,7 @@ def day_ahead_prices(start: dt.date, end: dt.date, cache_dir: Path | str | None 
         if not r:  # usa o dia válido mais próximo (só os preços, a hora do dia mantém-se)
             r = min(ok, key=lambda x: abs((x[0] - d).days))[1]
         filled.append(_day_to_15min(d, r))
-    s = pd.concat(filled)
+    s = pd.concat(filled).rename(f"omie_{zone.lower()}_eur_mwh")
     if cache is not None:
         s.to_csv(cache)
     return s

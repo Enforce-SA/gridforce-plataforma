@@ -23,7 +23,7 @@ import sys as _sys
 # os outros dependem (dados, tarifas), depois os que os importam.
 for _name in ["gridforce.data.pvgis", "gridforce.data.omie", "gridforce.data.entsoe", "gridforce.data.load",
               "gridforce.tariffs", "gridforce.i18n", "gridforce.version", "gridforce.finance", "gridforce.dispatch",
-              "gridforce.project", "gridforce.presets", "gridforce.sensitivity", "gridforce.library", "gridforce.report"]:
+              "gridforce.project", "gridforce.presets", "gridforce.sensitivity", "gridforce.spread", "gridforce.library", "gridforce.report"]:
     if _name in _sys.modules:
         importlib.reload(_sys.modules[_name])
     else:
@@ -35,6 +35,9 @@ from gridforce.data.load import load_template_xlsx, normalize_load, parse_load_f
 from gridforce.presets import CAPEX_MODES, capex_mode, config_from_dict, portfolio_excel, portfolio_table, scenario_comparison
 from gridforce.project import compare as compare_variants
 from gridforce import sensitivity as sens
+from gridforce import spread as spr
+from gridforce.data.omie import day_ahead_prices
+from gridforce.project import CACHE
 from gridforce import library as lib
 from gridforce.version import VERSION, DATE as VERSION_DATE
 from gridforce.i18n import EN, T, TD, TF, TP, set_lang, translate_xlsx
@@ -1254,6 +1257,134 @@ with tab_res:
                                file_name=f"{res.config.name}_investment_case.xlsx",
                                mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
         st.caption(T("O relatório Word inclui os cenários P90 / P50 / P10 se os correres antes para a mesma variante."))
+
+with tab_res:
+    st.divider()
+    st.subheader(T("Spread do mercado diário (horas mais caras vs mais baratas)"))
+    st.caption(T("Spread de cada dia = média dos preços das N horas mais caras menos média das N horas mais baratas "
+                 "do mercado diário OMIE, com preços de 15 minutos. É a definição do indicador diário de spread que o "
+                 "OMIE publica desde agosto de 2026 para Portugal e Espanha (durações de 1, 2 e 4 horas), base dos "
+                 "futuros de spread do OMIP. Mostra o valor teórico que uma bateria de N horas pode captar com um "
+                 "ciclo por dia, antes de perdas."))
+    _sp_on = st.toggle(T("Calcular o spread do mercado diário"), value=st.session_state.get("_sp_on", False))
+    st.session_state["_sp_on"] = _sp_on
+    if _sp_on:
+        s1, s2, s3, s4 = st.columns(4)
+        with s1:
+            sp_zone = st.radio(T("Zona do mercado diário"), ["PT", "ES"], horizontal=True,
+                               format_func=lambda z: T("Portugal") if z == "PT" else T("Espanha"))
+        with s2:
+            sp_h = st.selectbox(T("Horas mais caras / mais baratas (N)"), [1, 2, 3, 4, 6, 8], index=3,
+                                help=T("O OMIE publica o indicador para 1, 2 e 4 horas. Use a duração da bateria."))
+        with s3:
+            sp_m = st.radio(T("Escolha das horas"), spr.METHODS, format_func=T,
+                            help=T("Não consecutivos: os quartos de hora mais caros e mais baratos do dia, em qualquer "
+                                   "ordem. Consecutivos: o bloco contínuo de N horas mais caro e o mais barato."))
+        with s4:
+            sp_y = st.number_input(T("Anos de histórico"), min_value=1, max_value=4, value=1, step=1,
+                                   help=T("Períodos de 12 meses que terminam na data dos preços OMIE do passo 3."))
+
+        @st.cache_data(show_spinner=False)
+        def _sp_prices(zone, start, end):
+            return day_ahead_prices(start, end, cache_dir=CACHE, zone=zone)
+
+        _parts = []
+        try:
+            with st.spinner(T("A obter os preços do mercado diário...")):
+                for _k in range(int(sp_y)):
+                    _e = (pd.Timestamp(p_end) - pd.DateOffset(years=_k)).date()
+                    _s = (pd.Timestamp(_e) - pd.DateOffset(years=1) + pd.Timedelta(days=1)).date()
+                    _parts.append(_sp_prices(sp_zone, _s, _e))
+        except Exception as e:  # noqa: BLE001
+            st.error(T("Não foi possível obter os preços do OMIE: {e}").format(e=e))
+        if _parts:
+            _pr = pd.concat(_parts[::-1]).sort_index()
+            _pr = _pr[~_pr.index.duplicated()]
+            sp_d = spr.daily_spread(_pr, hours=sp_h, method=sp_m)
+            sp_st = spr.stats(sp_d)
+            k1, k2, k3, k4 = st.columns(4)
+            k1.metric(T("Spread médio"), f"{sp_st['Spread médio (EUR/MWh)']:,.1f} EUR/MWh")
+            k2.metric(T("P10 / P90"), f"{sp_st['P10 (EUR/MWh)']:,.0f} / {sp_st['P90 (EUR/MWh)']:,.0f}")
+            k3.metric(T("Mínimo / máximo"), f"{sp_st['Mínimo (EUR/MWh)']:,.0f} / {sp_st['Máximo (EUR/MWh)']:,.0f}")
+            k4.metric(T("Valor teórico por MW (1 ciclo/dia)"),
+                      f"{sp_st['Spread médio (EUR/MWh)'] * sp_h * 365:,.0f} EUR/MW/{T('ano')}",
+                      help=T("Spread médio x N horas x 365 dias, por MW de potência, sem perdas nem limites de "
+                             "ciclos. Serve de teto para a arbitragem no mercado diário."))
+            c1, c2 = st.columns(2)
+            with c1:
+                fig = go.Figure()
+                fig.add_trace(go.Scatter(x=sp_d.index, y=sp_d[spr.COLS[2]], name=T("Spread diário"),
+                                         line=dict(color=BRAND["accent"], width=1)))
+                fig.add_trace(go.Scatter(x=sp_d.index, y=sp_d[spr.COLS[2]].rolling(30, min_periods=1).mean(),
+                                         name=T("Média móvel de 30 dias"), line=dict(color=BRAND["primary"], width=3)))
+                fig.update_layout(yaxis_title="EUR/MWh")
+                _legend_below(fig, height=360)
+                st.plotly_chart(_style(fig), width="stretch")
+            sp_mo = spr.monthly_summary(sp_d)
+            with c2:
+                fig = go.Figure()
+                fig.add_trace(go.Bar(x=sp_mo.index, y=sp_mo["Spread médio (EUR/MWh)"], name=T("Spread médio do mês"),
+                                     marker_color=BRAND["primary"]))
+                fig.add_trace(go.Scatter(x=sp_mo.index, y=sp_mo["Spread máximo (EUR/MWh)"], name=T("Máximo"),
+                                         mode="markers", marker=dict(color="#F2C14E")))
+                fig.add_trace(go.Scatter(x=sp_mo.index, y=sp_mo["Spread mínimo (EUR/MWh)"], name=T("Mínimo"),
+                                         mode="markers", marker=dict(color="#9AA79A")))
+                fig.update_layout(yaxis_title="EUR/MWh")
+                _legend_below(fig, height=360)
+                st.plotly_chart(_style(fig), width="stretch")
+            sp_yr = sp_d[spr.COLS[2]].groupby(sp_d.index.year).agg(["mean", "median", "min", "max", "count"])
+            sp_yr.columns = ["Spread médio (EUR/MWh)", "Mediana (EUR/MWh)", "Spread mínimo (EUR/MWh)",
+                             "Spread máximo (EUR/MWh)", "Dias"]
+            sp_yr.index.name = "Ano"
+            _f1 = {c: "{:,.1f}" for c in sp_mo.columns if c != "Dias"}
+            c1, c2 = st.columns([3, 2])
+            with c1:
+                st.markdown(T("**Por mês**"))
+                st.dataframe(TD(sp_mo).style.format(TF(_f1)), width="stretch")
+            with c2:
+                st.markdown(T("**Por ano civil**"))
+                st.dataframe(TD(sp_yr).style.format(TF({c: "{:,.1f}" for c in sp_yr.columns if c != "Dias"})),
+                             width="stretch")
+                st.caption(T("Anos incompletos mostram só os dias carregados (coluna Dias)."))
+
+            _res = st.session_state.get("result")
+            _bat = [x for x in (_res.variants if _res else []) if x.variant.bess_kw > 0 and x.variant.bess_kwh > 0]
+            if _bat and sp_zone == "PT":
+                st.markdown(T("**Bateria: spread realizado face ao spread teórico** (simulação atual, mercado diário PT)"))
+                _vn = st.selectbox(T("Variante com bateria"), [x.variant.name for x in _bat], key="sp_var")
+                _rv = next(x for x in _bat if x.variant.name == _vn)
+                _dur = _rv.variant.bess_kwh / _rv.variant.bess_kw
+                _th = spr.monthly_summary(spr.daily_spread(_rv.dispatch_y1["da_price"], hours=_dur, method=sp_m))
+                _cap = spr.battery_capture(_rv.dispatch_y1)
+                cmp_ = _cap.join(_th[["Spread médio (EUR/MWh)"]].rename(
+                    columns={"Spread médio (EUR/MWh)": "Spread teórico (EUR/MWh)"}), how="outer")
+                cmp_["Captura (%)"] = cmp_["Spread realizado (EUR/MWh)"] / cmp_["Spread teórico (EUR/MWh)"] * 100
+                st.caption(T("Spread teórico com N = duração da bateria ({h:.1f} h). Spread realizado = preço médio do "
+                             "mercado diário nas descargas menos preço médio nas cargas, ponderados pela energia. Fica "
+                             "abaixo do teórico por causa do limite de ciclos, do estado de carga, das reservas (aFRR/mFRR) "
+                             "e do PV a carregar a bateria.").format(h=_dur))
+                st.dataframe(TD(cmp_).style.format(TF({c: ("{:,.0f}" if c in ("Energia descarregada (MWh)", "Captura (%)")
+                                                         else "{:,.1f}") for c in cmp_.columns}), na_rep=""),
+                             width="stretch")
+                fig = go.Figure()
+                fig.add_trace(go.Bar(x=cmp_.index, y=cmp_["Spread teórico (EUR/MWh)"], name=T("Spread teórico"),
+                                     marker_color=BRAND["dark"]))
+                fig.add_trace(go.Bar(x=cmp_.index, y=cmp_["Spread realizado (EUR/MWh)"], name=T("Spread realizado pela bateria"),
+                                     marker_color=BRAND["primary"]))
+                fig.update_layout(barmode="group", yaxis_title="EUR/MWh")
+                _legend_below(fig, height=340)
+                st.plotly_chart(_style(fig), width="stretch")
+            elif _bat:
+                st.caption(T("A comparação com a bateria usa a zona Portugal (a da simulação)."))
+
+            _xb = io.BytesIO()
+            with pd.ExcelWriter(_xb, engine="openpyxl") as _w:
+                sp_d.to_excel(_w, sheet_name="Diário")
+                sp_mo.to_excel(_w, sheet_name="Mensal")
+                sp_yr.to_excel(_w, sheet_name="Anual")
+            st.download_button(T("Descarregar spread (Excel)"), translate_xlsx(_xb.getvalue()),
+                               file_name=f"GridForce_spread_{sp_zone}_{sp_h}h.xlsx",
+                               mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
 
 st.divider()
 _cv1, _cv2 = st.columns([1, 3])

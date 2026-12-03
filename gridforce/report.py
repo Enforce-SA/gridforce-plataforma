@@ -28,7 +28,7 @@ from docx.shared import Cm, Pt, RGBColor  # noqa: E402
 from . import i18n  # noqa: E402
 from . import sensitivity as sens  # noqa: E402
 from .i18n import T  # noqa: E402
-from .project import bess_market_alloc, bess_market_groups, bess_market_split, pv_split  # noqa: E402
+from .project import bess_market_alloc, bess_market_groups, bess_market_split, pv_split, pv_ss_split  # noqa: E402
 from .version import DATE, VERSION  # noqa: E402
 
 LOGO = Path(__file__).resolve().parent.parent / "assets" / "enforce_logo.png"
@@ -576,12 +576,25 @@ def to_docx(res, vname: str, buf, price_scen: dict | None = None, sens_pct: floa
     pvs = pv_split(r.dispatch_y1, cfg) if has_pv else None
     if pvs is not None:
         heading(doc, T("Destino da produção PV"), 2)
-        if cfg.pv_bess_share is not None and has_bess:
-            para(doc, T("Afetação imposta: {p} da produção PV para carregar a bateria.").format(p=pct(cfg.pv_bess_share, 0)))
         table(doc, [T("Destino"), T("MWh no 1.º ano"), T("% da produção PV")],
               [[T(i), num(x["MWh no 1.º ano"], 0), f"{num(x['% da produção PV'], 1)}%"] for i, x in pvs.iterrows()],
               widths=[7, 4, 4])
         caption(doc, T("Produção PV disponível no 1.º ano repartida pelo destino da energia."))
+        pss = pv_ss_split(r.dispatch_y1, cfg) if cfg.pv_ss is not None and (cfg.afrr or cfg.mfrr) else None
+        if pss is not None:
+            heading(doc, T("Participação do PV em serviços de sistema"), 2)
+            ss_p = float(pss.loc[[i for i in ("aFRR a descer", "mFRR a descer") if i in pss.index], "% da produção PV"].sum())
+            md_p = float(pss.loc["Só mercados de energia / PPA", "% da produção PV"])
+            para(doc, T("No 1.º ano, {ss} da potência PV fica em serviços de sistema (reserva a descer) e {md} só em "
+                        "mercados de energia ou PPA.").format(ss=f"{num(ss_p, 1)}%", md=f"{num(md_p, 1)}%")
+                 + " " + (T("Afetação imposta: {p} da produção PV.").format(p=pct(cfg.pv_ss, 0))
+                          if not isinstance(cfg.pv_ss, str) else T("Afetação automática: o otimizador decide a banda em cada quarto de hora.")))
+            table(doc, [T("Participação"), T("MW·h no 1.º ano"), T("% da produção PV"), T("Energia ativada a descer (MWh)")],
+                  [[T(i), num(x["MW·h no 1.º ano"], 0), f"{num(x['% da produção PV'], 1)}%",
+                    num(x["Energia ativada a descer (MWh)"], 0)] for i, x in pss.iterrows()], widths=[6, 3, 3, 4])
+            caption(doc, T("O PV oferece banda a descer: quando ativada, reduz a produção. Recebe a banda aFRR, paga a "
+                           "energia ativada a descer e deixa de vender essa energia (linhas \"(PV)\" e \"PV não vendido\" "
+                           "no value stack). O PV não oferece reserva a subir, porque teria de produzir abaixo do possível."))
 
     heading(doc, T("Cashflow descontado acumulado"), 2)
     figure(doc, _cum_chart(res, vname))
@@ -740,8 +753,9 @@ def to_docx(res, vname: str, buf, price_scen: dict | None = None, sens_pct: floa
                       pct(cfg.bess_ss_share, 0) + " (" + T("imposta") + ")" if cfg.bess_ss_share is not None
                       else T("Automática (otimizada)")))
         kv_table(doc, pairs)
-    if cfg.pv_bess_share is not None:
-        kv_table(doc, [(T("Produção PV para carregar a bateria"), pct(cfg.pv_bess_share, 0) + " (" + T("imposta") + ")")])
+    if cfg.pv_ss is not None and (cfg.afrr or cfg.mfrr):
+        kv_table(doc, [(T("Participação do PV em serviços de sistema"),
+                        T("Automática (otimizada)") if isinstance(cfg.pv_ss, str) else pct(cfg.pv_ss, 0) + " (" + T("imposta") + ")")])
     if res.audit:
         heading(doc, T("Auditoria da execução"), 2)
         table(doc, [T("Verificação"), T("Valor")],

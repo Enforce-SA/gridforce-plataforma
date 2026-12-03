@@ -47,6 +47,18 @@ def annual_streams(df: pd.DataFrame, import_adder: float = 0.0, export_fee: floa
         "mFRR subir - ativação": float((df.mup * df.mfrr_a_up * df.m_up).sum() * mwh) if "mup" in df else 0.0,
         "mFRR descer - ativação": float(-(df.mdn * df.mfrr_a_dn * df.m_dn).sum() * mwh) if "mdn" in df else 0.0,
     }
+    if "prd" in df and (df.prd.abs().sum() > 0 or df.pmd.abs().sum() > 0):
+        # PV em serviços de sistema (reserva a descer): capacidade, ativação e energia que deixa de vender
+        lost = df.pv_lost_price if "pv_lost_price" in df else df.da_price
+        act_e = df.prd * acceptance * act_dn + df.pmd * df.mfrr_a_dn
+        s.update({
+            "aFRR descer (PV) - capacidade": float((df.prd * acceptance * df.dn_cap).sum() * mwh),
+            "aFRR descer (PV) - ativação": float(-(df.prd * acceptance * act_dn * df.dn_act).sum() * mwh),
+            "mFRR descer (PV) - capacidade": float((df.pmd * df.m_dn_cap).sum() * mwh),
+            "mFRR descer (PV) - ativação": float(-(df.pmd * df.mfrr_a_dn * df.m_dn).sum() * mwh),
+            "PV não vendido (ativação a descer)": float(-(act_e * lost).sum() * mwh),
+        })
+    return s
     return s
 
 

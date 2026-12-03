@@ -806,3 +806,36 @@ EN.update({
     "Rede - mercado": "Grid - market", "Cortado (curtailment)": "Curtailed", "% da produção PV": "% of PV output",
     "Produção PV disponível no 1.º ano repartida pelo destino da energia.": "Available PV output in year 1 split by destination.",
 })
+
+EN.update({
+    "Participação do PV em serviços de sistema": "PV participation in ancillary services",
+    "Não participa": "Does not participate", "Potência PV em serviços de sistema (%)": "PV power in ancillary services (%)",
+    "O PV pode oferecer reserva a descer (aFRR e mFRR): quando ativada, reduz a produção. Recebe a banda (aFRR) e paga a energia ativada a descer, e perde a venda dessa energia (PPA ou mercado). Não participa: como até aqui. Automática: o otimizador decide a banda em cada quarto de hora. Imposta: banda a descer = esta % da produção PV. Precisa de aFRR ou mFRR ligados.":
+        "PV can offer downward reserve (aFRR and mFRR): when activated it reduces output. It is paid for the band (aFRR), pays for the downward energy activated and loses the sale of that energy (PPA or market). Does not participate: as before. Automatic: the optimiser decides the band every quarter-hour. Fixed: downward band = this % of PV output. Needs aFRR or mFRR switched on.",
+    "Percentagem da produção PV oferecida como banda a descer em aFRR + mFRR, em cada quarto de hora. O resto da potência PV fica só nos mercados de energia (ou PPA).":
+        "Share of PV output offered as downward band in aFRR + mFRR, every quarter-hour. The rest of the PV power stays only in energy markets (or PPA).",
+    "A participação do PV em serviços de sistema só se aplica com aFRR ou mFRR ligados.":
+        "PV participation in ancillary services only applies with aFRR or mFRR switched on.",
+    "aFRR descer (PV) - capacidade": "aFRR down (PV) - capacity", "aFRR descer (PV) - ativação": "aFRR down (PV) - activation",
+    "mFRR descer (PV) - capacidade": "mFRR down (PV) - capacity", "mFRR descer (PV) - ativação": "mFRR down (PV) - activation",
+    "PV não vendido (ativação a descer)": "PV not sold (downward activation)",
+    "aFRR a descer": "aFRR down", "mFRR a descer": "mFRR down", "Só mercados de energia / PPA": "Energy markets / PPA only",
+    "Energia ativada a descer (MWh)": "Downward energy activated (MWh)", "Participação": "Participation",
+    "No 1.º ano, {ss} da potência PV fica em serviços de sistema (reserva a descer) e {md} só em "
+    "mercados de energia ou PPA.":
+        "In year 1, {ss} of PV power goes to ancillary services (downward reserve) and {md} only to energy markets or PPA.",
+    "Afetação imposta: {p} da produção PV.": "Fixed allocation: {p} of PV output.",
+    "Afetação automática: o otimizador decide a banda em cada quarto de hora.":
+        "Automatic allocation: the optimiser decides the band every quarter-hour.",
+    "O PV oferece banda a descer: quando ativada, reduz a produção. Recebe a banda aFRR, paga a "
+    "energia ativada a descer e deixa de vender essa energia (linhas \"(PV)\" e \"PV não vendido\" "
+    "no value stack). O PV não oferece reserva a subir, porque teria de produzir abaixo do possível.":
+        "PV offers downward band: when activated it reduces output. It is paid for the aFRR band, pays for the downward "
+        "energy activated and stops selling that energy (\"(PV)\" and \"PV not sold\" lines in the value stack). PV does "
+        "not offer upward reserve, as it would have to produce below its potential.",
+    "Produção PV: destino e serviços de sistema": "PV output: destination and ancillary services", "Variante     ": "Variant",
+    "O PV oferece banda a descer: quando ativada, reduz a produção. O PV não oferece reserva a subir.":
+        "PV offers downward band: when activated it reduces output. PV does not offer upward reserve.",
+    "O PV não participa em serviços de sistema (ver separador Mercados).":
+        "PV does not take part in ancillary services (see the Markets tab).",
+})

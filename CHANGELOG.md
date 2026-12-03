@@ -3,6 +3,11 @@
 Cada versão publicada em Produção tem um número (maior.menor.correção), a data e a descrição das alterações.
 As alterações são primeiro publicadas e testadas no ambiente de Qualidade.
 
+## 0.13.7 (2026-12-03)
+- PV em serviços de sistema: novo campo "Participação do PV em serviços de sistema" (separador Mercados), com "Não participa" (por omissão, como até aqui), "Automática (otimizada)" ou "Imposta" com a % da produção PV oferecida em serviços de sistema. Substitui o campo da 0.13.6 "% da produção PV para carregar a bateria".
+- O PV oferece reserva a descer (aFRR e mFRR): quando ativada, reduz a produção. Recebe a banda aFRR, paga a energia ativada a descer e perde a venda dessa energia (PPA ou mercado); tudo aparece em linhas próprias do value stack. O PV não oferece reserva a subir, porque teria de produzir abaixo do possível.
+- Nova tabela "Participação do PV em serviços de sistema" (% da produção PV em SS e só em mercados de energia / PPA) no relatório Word e na aplicação, onde o destino do PV passa a ter secção própria também para variantes só com PV.
+
 ## 0.13.6 (2026-12-03)
 - Afetação imposta da bateria e do PV (separador Mercados, "Afetação da bateria e do PV"). Por omissão continua automática (o otimizador decide). Em "Imposta" indica-se a % da potência da bateria reservada para serviços de sistema (banda a subir aFRR + mFRR igual a essa % em todos os quartos de hora; carga e descarga nos mercados de energia limitadas ao resto) e a % da produção PV que carrega a bateria (em cada janela de otimização; o resto vai para o consumo e para a rede). Fica gravado no projeto.
 - "Programação da bateria por mercado" passa a contar a banda oferecida (bloqueia a potência mesmo quando a oferta aFRR não é aceite), para bater certo com a afetação imposta. Os indicadores mostram a % da potência da bateria; a % da potência programada continua na tabela.

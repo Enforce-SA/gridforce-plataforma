@@ -34,7 +34,7 @@ from gridforce.data.pvgis import MOUNTING_DEFAULT, MOUNTINGS
 from gridforce.data.load import load_template_xlsx, normalize_load, parse_load_file
 from gridforce.presets import CAPEX_MODES, capex_mode, config_from_dict, portfolio_excel, portfolio_table, scenario_comparison
 from gridforce.project import compare as compare_variants
-from gridforce.project import bess_market_alloc, bess_market_groups, bess_market_split, pv_split
+from gridforce.project import bess_market_alloc, bess_market_groups, bess_market_split, pv_split, pv_ss_split
 from gridforce.report import MARKET_COLORS
 from gridforce import sensitivity as sens
 from gridforce import spread as spr
@@ -78,6 +78,9 @@ STREAM_COLORS = {
     "aFRR subir - ativação": "#1B4F72", "aFRR descer - ativação": "#A9D6E5",
     "mFRR subir - capacidade": "#5B3E99", "mFRR descer - capacidade": "#B08FE0",
     "mFRR subir - ativação": "#8E6CCF", "mFRR descer - ativação": "#D4B8F0",
+    "aFRR descer (PV) - capacidade": "#4FB3A5", "aFRR descer (PV) - ativação": "#B5E3DC",
+    "mFRR descer (PV) - capacidade": "#C77DBA", "mFRR descer (PV) - ativação": "#EBC6E4",
+    "PV não vendido (ativação a descer)": "#E8A87C",
     "Tarifas de acesso - energia e potência em ponta": "#9AA79A", "Tarifas de acesso - potência contratada": "#E07A5F",
 }
 
@@ -611,13 +614,17 @@ with tab_mkt:
                                  help=T("Banda a subir oferecida em aFRR + mFRR = esta % da potência, em todos os quartos de hora (a descer fica até esta %). A carga e a descarga nos mercados de energia ficam limitadas ao resto da potência. Precisa de aFRR ou mFRR ligados."))
         if ss_mode != ALLOC[0] and not (afrr or mfrr):
             st.warning(T("A afetação imposta só se aplica com aFRR ou mFRR ligados."))
-        pv_mode = st.selectbox(T("Afetação do PV"), ALLOC, format_func=T,
-                               index=ALLOC.index(P("Afetação do PV", ALLOC[0])) if P("Afetação do PV", ALLOC[0]) in ALLOC else 0,
-                               help=T("Automática: o otimizador decide quanto PV carrega a bateria. Imposta: fixa a percentagem da produção PV que carrega a bateria (em cada semana ou dia de otimização); o resto vai para o consumo e para a rede (PPA ou mercado)."))
-        pv_pct = st.number_input(T("Produção PV para carregar a bateria (%)"), min_value=0.0, max_value=100.0,
-                                 value=float(P("Produção PV para carregar a bateria (%)", 20.0)),
-                                 disabled=pv_mode == ALLOC[0],
-                                 help=T("Percentagem da produção PV disponível que vai para a bateria. Se a bateria não tiver espaço, fica abaixo e o relatório mostra o valor real."))
+        PVSS = ["Não participa", "Automática (otimizada)", "Imposta"]
+        _pvss0 = P("Participação do PV em serviços de sistema", PVSS[0])
+        pv_mode = st.selectbox(T("Participação do PV em serviços de sistema"), PVSS, format_func=T,
+                               index=PVSS.index(_pvss0) if _pvss0 in PVSS else 0,
+                               help=T("O PV pode oferecer reserva a descer (aFRR e mFRR): quando ativada, reduz a produção. Recebe a banda (aFRR) e paga a energia ativada a descer, e perde a venda dessa energia (PPA ou mercado). Não participa: como até aqui. Automática: o otimizador decide a banda em cada quarto de hora. Imposta: banda a descer = esta % da produção PV. Precisa de aFRR ou mFRR ligados."))
+        pv_pct = st.number_input(T("Potência PV em serviços de sistema (%)"), min_value=0.0, max_value=100.0,
+                                 value=float(P("Potência PV em serviços de sistema (%)", 20.0)),
+                                 disabled=pv_mode != "Imposta",
+                                 help=T("Percentagem da produção PV oferecida como banda a descer em aFRR + mFRR, em cada quarto de hora. O resto da potência PV fica só nos mercados de energia (ou PPA)."))
+        if pv_mode != PVSS[0] and not (afrr or mfrr):
+            st.warning(T("A participação do PV em serviços de sistema só se aplica com aFRR ou mFRR ligados."))
     with c2:
         st.subheader(T("Tarifas"))
         lvl = st.selectbox(T("Nível de tensão (tarifa de acesso ERSE)"), LEVELS, format_func=T, index=LEVELS.index(P("Nível de tensão", "MT")))
@@ -810,8 +817,8 @@ def _current_project() -> dict:
         "Vantagem do intradiário capturada (%)": capt * 100, "mFRR": mfrr, "Ativação mFRR a subir (%)": m_up * 100,
         "Ativação mFRR a descer (%)": m_dn * 100, "Preço de capacidade mFRR a subir (EUR/MW/h)": m_cap_up,
         "Preço de capacidade mFRR a descer (EUR/MW/h)": m_cap_dn, "Afetação da bateria": ss_mode,
-        "Potência da bateria para serviços de sistema (%)": ss_pct, "Afetação do PV": pv_mode,
-        "Produção PV para carregar a bateria (%)": pv_pct, "Nível de tensão": lvl, "Outros custos na compra (EUR/MWh)": extra,
+        "Potência da bateria para serviços de sistema (%)": ss_pct, "Participação do PV em serviços de sistema": pv_mode,
+        "Potência PV em serviços de sistema (%)": pv_pct, "Nível de tensão": lvl, "Outros custos na compra (EUR/MWh)": extra,
         "Comissão na venda (EUR/MWh)": fee, "Venda da energia PV injetada": sale, "Preço fixo no 1.º ano (EUR/MWh)": ppa,
         "Aumento anual do preço fixo (EUR/MWh por ano)": ppa_esc, "Ano de início": int(start_year),
         "Duração (anos)": int(years), "Taxa de desconto (%)": disc * 100, "Modo rápido": fast,
@@ -932,7 +939,7 @@ if run:
         intraday=intra, intraday_capture=capt, mfrr=mfrr, mfrr_up_act_rate=m_up, mfrr_dn_act_rate=m_dn,
         mfrr_up_cap_eur_mw_h=m_cap_up, mfrr_dn_cap_eur_mw_h=m_cap_dn,
         bess_ss_share=ss_pct / 100 if ss_mode == "Imposta" else None,
-        pv_bess_share=pv_pct / 100 if pv_mode == "Imposta" else None,
+        pv_ss=pv_pct / 100 if pv_mode == "Imposta" else ("auto" if pv_mode.startswith("Autom") else None),
         prices_start=(pd.Timestamp(p_end) - pd.DateOffset(years=1) + pd.Timedelta(days=1)).date(), prices_end=p_end,
         start_year=int(start_year), years=int(years), discount_rate=disc, fast=fast,
         horizon_days=1 if hor.startswith("Dia") else 7,
@@ -1297,12 +1304,7 @@ with tab_res:
                                  "o resto fica para os mercados de energia e o consumo.").format(p=f"{res.config.bess_ss_share:.0%}")
                                if res.config.bess_ss_share is not None else
                                T("Afetação automática: o otimizador decide a repartição em cada quarto de hora."))
-                    pvs = pv_split(rm.dispatch_y1, res.config)
-                    if pvs is not None:
-                        st.markdown("**" + T("Destino da produção PV") + "**")
-                        st.dataframe(TD(pvs.rename(index=T)), width="stretch",
-                                     column_config={T("MWh no 1.º ano"): st.column_config.NumberColumn(format="%.0f"),
-                                                    T("% da produção PV"): st.column_config.NumberColumn(format="%.1f%%")})
+
                 with c2:
                     al = bess_market_alloc(rm.dispatch_y1, res.config, rm.variant.bess_kw)
                     al.index = al.index.tz_localize(None) if al.index.tz is not None else al.index
@@ -1316,6 +1318,34 @@ with tab_res:
                     fig.update_layout(barmode="stack", yaxis_title=T("% da potência da bateria"), yaxis_range=[0, 100])
                     _legend_below(fig, height=360)
                     st.plotly_chart(_style(fig), width="stretch")
+
+        # ---------------------------------------------- produção PV: destino e serviços de sistema
+        _pvv = [x for x in res.variants if x.variant.pv_kwp > 0]
+        if _pvv:
+            st.subheader(T("Produção PV: destino e serviços de sistema"))
+            _pn = [x.variant.name for x in _pvv]
+            vname_p = st.selectbox(T("Variante     "), _pn, index=_pn.index(best["Variante"]) if best["Variante"] in _pn else 0,
+                                   key="pv_pick")
+            rp = next(x for x in _pvv if x.variant.name == vname_p)
+            c1, c2 = st.columns([1, 1])
+            pvs = pv_split(rp.dispatch_y1, res.config)
+            if pvs is not None:
+                with c1:
+                    st.markdown("**" + T("Destino da produção PV") + "**")
+                    st.dataframe(TD(pvs.rename(index=T)), width="stretch",
+                                 column_config={T("MWh no 1.º ano"): st.column_config.NumberColumn(format="%.0f"),
+                                                T("% da produção PV"): st.column_config.NumberColumn(format="%.1f%%")})
+            pss = pv_ss_split(rp.dispatch_y1, res.config) if res.config.pv_ss is not None else None
+            with c2:
+                st.markdown("**" + T("Participação do PV em serviços de sistema") + "**")
+                if pss is not None and (res.config.afrr or res.config.mfrr):
+                    st.dataframe(TD(pss.rename(index=T)), width="stretch",
+                                 column_config={T("MW·h no 1.º ano"): st.column_config.NumberColumn(format="%.0f"),
+                                                T("% da produção PV"): st.column_config.NumberColumn(format="%.1f%%"),
+                                                T("Energia ativada a descer (MWh)"): st.column_config.NumberColumn(format="%.0f")})
+                    st.caption(T("O PV oferece banda a descer: quando ativada, reduz a produção. O PV não oferece reserva a subir."))
+                else:
+                    st.caption(T("O PV não participa em serviços de sistema (ver separador Mercados)."))
 
         st.subheader(T("Relatório e exportação"))
         _names = [x.variant.name for x in res.variants]

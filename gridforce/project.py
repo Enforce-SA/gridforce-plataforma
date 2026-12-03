@@ -112,7 +112,8 @@ class ProjectConfig:
     mfrr_duration_h: float = 0.25
     mfrr_up_cap_eur_mw_h: float = 36.0         # banda mFRR a subir: leilões ERSE/REN, 2.º sem. 2026 ~36 EUR/MW/h
     mfrr_dn_cap_eur_mw_h: float = 0.0
-    pv_bess_share: float | None = None        # % da produção PV imposta para carregar a bateria (None = automática)
+    pv_bess_share: float | None = None        # % da produção PV imposta para carregar a bateria (None = automática; sem campo na app)
+    pv_ss: str | float | None = None          # PV em serviços de sistema (reserva a descer): None = não participa, "auto", ou fração imposta
     bess_ss_share: float | None = None        # % da potência da bateria imposta para serviços de sistema (None = automática)
     prices_start: dt.date = dt.date(2025, 10, 1)
     prices_end: dt.date = dt.date(2026, 9, 30)
@@ -210,7 +211,8 @@ def _inputs(cfg: ProjectConfig):
                   afrr_acceptance=cfg.afrr_acceptance,
                   reserve_duration_h=cfg.afrr_duration_h,
                   enable_afrr=afrr is not None, enable_arbitrage=cfg.arbitrage,
-                  ss_share=cfg.bess_ss_share, pv_bess_share=cfg.pv_bess_share)
+                  ss_share=cfg.bess_ss_share, pv_bess_share=cfg.pv_bess_share,
+                  pv_ss=cfg.pv_ss)
     tar = TAR_2026.get(cfg.voltage_level) if cfg.voltage_level else None
     adder = (import_adder_eur_mwh(idx, tar) if tar else np.zeros(len(idx))) + cfg.extra_import_eur_mwh
     site = Site(import_limit_kw=cfg.import_limit_kw, export_limit_kw=cfg.export_limit_kw,
@@ -537,6 +539,25 @@ def pv_split(df: pd.DataFrame, cfg: ProjectConfig) -> pd.DataFrame | None:
     out = pd.DataFrame({"MWh no 1.º ano": pd.Series(d)})
     out["% da produção PV"] = 100 * out["MWh no 1.º ano"] / max(float(avail.sum() * k), 1e-9)
     return out[out["MWh no 1.º ano"] > 1e-3]
+
+
+def pv_ss_split(df: pd.DataFrame, cfg: ProjectConfig) -> pd.DataFrame | None:
+    """Participação do PV em serviços de sistema no 1.º ano: potência PV (MW·h) oferecida como banda a
+    descer em aFRR e mFRR, só nos mercados de energia (ou PPA) e cortada, em % da produção disponível."""
+    if df is None or "prd" not in df or float(df["pv_avail"].sum()) <= 0:
+        return None
+    k = DT_H / 1000
+    avail = float(df["pv_avail"].sum() * k)
+    pv = float(df["pv"].sum() * k)
+    a, m = float(df["prd"].sum() * k), float(df["pmd"].sum() * k)
+    acc = cfg.afrr_acceptance
+    rows = {"aFRR a descer": (a, a * acc * cfg.afrr_act_rate),
+            "mFRR a descer": (m, m * cfg.mfrr_dn_act_rate),
+            "Só mercados de energia / PPA": (max(pv - a - m, 0.0), 0.0),
+            "Cortado (curtailment)": (max(avail - pv, 0.0), 0.0)}
+    out = pd.DataFrame(rows, index=["MW·h no 1.º ano", "Energia ativada a descer (MWh)"]).T
+    out.insert(1, "% da produção PV", 100 * out["MW·h no 1.º ano"] / max(avail, 1e-9))
+    return out[(out["MW·h no 1.º ano"] > 1e-3) | (out.index == "Só mercados de energia / PPA")]
 
 
 def bess_market_groups(split: pd.DataFrame) -> pd.DataFrame:

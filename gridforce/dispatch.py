@@ -94,6 +94,10 @@ class Markets:
     # Afetação imposta do PV: fração da produção PV (disponível) que carrega a bateria em cada janela;
     # o resto vai para o consumo e para a rede (PPA ou mercado). None = automática.
     pv_bess_share: float | None = None
+    # Participação do PV em serviços de sistema: o PV pode oferecer reserva a DESCER (aFRR e mFRR),
+    # reduzindo a produção quando ativado. "auto" = o otimizador decide a banda; um número = fração
+    # imposta da produção PV oferecida como banda a descer; None = o PV não participa.
+    pv_ss: str | float | None = None
 
 
 @dataclass
@@ -118,6 +122,10 @@ def _solve_window(load, pv, mk: dict, bat: Battery | None, site: Site, soc0: flo
     if ss_fix:
         names += ["ssl"]  # banda a subir em falta face à imposta (folga penalizada)
     pv_fix = has_bat and mkt.pv_bess_share is not None and float(np.sum(pv)) > 0
+    pv_afrr = mkt.pv_ss is not None and mkt.enable_afrr and mkt.afrr_dn_cap is not None and float(np.sum(pv)) > 0
+    pv_mfrr = mkt.pv_ss is not None and mkt.enable_mfrr and mkt.mfrr_dn_act_price is not None and float(np.sum(pv)) > 0
+    pv_ss_fix = (pv_afrr or pv_mfrr) and not isinstance(mkt.pv_ss, str)
+    names += (["prd"] if pv_afrr else []) + (["pmd"] if pv_mfrr else []) + (["pss"] if pv_ss_fix else [])
     if pv_fix:
         names += ["pvb", "pvs"]  # PV que carrega a bateria e PV imposto em falta (folga penalizada)
     k = {nm: i for i, nm in enumerate(names)}
@@ -169,6 +177,18 @@ def _solve_window(load, pv, mk: dict, bat: Battery | None, site: Site, soc0: flo
         c[k["ssl"] * n:(k["ssl"] + 1) * n] = 1000.0 * e   # 1000 EUR/MW/h por banda imposta em falta
     if pv_fix:
         c[k["pvs"] * n:(k["pvs"] + 1) * n] = 1000.0 * e   # 1000 EUR/MWh de PV imposto que não carregou a bateria
+    if pv_afrr or pv_mfrr:
+        # energia PV que deixa de ser vendida quando a reserva a descer é ativada (PPA ou mercado)
+        lost = (np.full(n, site.ppa_price_eur_mwh) if ppa else mk["sell"]) - site.export_fee_eur_mwh
+        if pv_afrr:
+            acc = mkt.afrr_acceptance
+            a_dn = mkt.afrr_dn_act_rate * acc
+            c[k["prd"] * n:(k["prd"] + 1) * n] = -(acc * mk["dn_cap"] * e - a_dn * mk["dn_act"] * e - a_dn * lost * e)
+        if pv_mfrr:
+            md = mkt.mfrr_dn_act_rate
+            c[k["pmd"] * n:(k["pmd"] + 1) * n] = -(mkt.mfrr_dn_cap * e - md * mk["m_dn"] * e - md * lost * e)
+    if pv_ss_fix:
+        c[k["pss"] * n:(k["pss"] + 1) * n] = 1000.0 * e
 
     rows, cols, vals = [], [], []
     b_eq = []
@@ -212,6 +232,12 @@ def _solve_window(load, pv, mk: dict, bat: Battery | None, site: Site, soc0: flo
         for t in range(n):
             rows += [r] * (len(up) + 1); cols += [col(x, t) for x in up] + [col("ssl", t)]
             vals += [1] * (len(up) + 1); b_eq.append(mkt.ss_share * bat.power_kw); r += 1
+    if pv_ss_fix:
+        # banda PV a descer (aFRR + mFRR) + folga = fração imposta x produção PV
+        bands = [x for x in ("prd", "pmd") if x in k]
+        for t in range(n):
+            rows += [r] * (len(bands) + 2); cols += [col(x, t) for x in bands] + [col("pss", t), col("pv", t)]
+            vals += [1] * len(bands) + [1, -float(mkt.pv_ss)]; b_eq.append(0.0); r += 1
     if pv_fix:
         # na janela: PV para a bateria + falta = fração imposta x produção PV disponível
         for t in range(n):
@@ -230,6 +256,12 @@ def _solve_window(load, pv, mk: dict, bat: Battery | None, site: Site, soc0: flo
             if has_bat:
                 # a venda em mercado vem só da bateria
                 rows += [r, r]; cols += [col("exp", t), col("dis", t)]; vals += [1, -1]; b_ub.append(0.0); r += 1
+    if pv_afrr or pv_mfrr:
+        bands = [x for x in ("prd", "pmd") if x in k]
+        for t in range(n):
+            # a banda PV a descer não pode exceder a produção PV nesse quarto de hora
+            rows += [r] * (len(bands) + 1); cols += [col(x, t) for x in bands] + [col("pv", t)]
+            vals += [1] * len(bands) + [-1]; b_ub.append(0.0); r += 1
     if has_bat:
         for t in range(n):
             # margem de potência: dis - ch + rup + mup <= P  e  ch - dis + rdn + mdn <= P
@@ -345,7 +377,9 @@ def simulate_year(index: pd.DatetimeIndex, load_kw: np.ndarray, pv_kw: np.ndarra
     df["m_up_cap"] = mkt.mfrr_up_cap
     df["m_dn_cap"] = mkt.mfrr_dn_cap
     df["ppa_price"] = site.ppa_price_eur_mwh or 0.0
-    for nm in ("xpv", "ch", "dis", "soc", "rup", "rdn", "mup", "mdn", "mbu", "mbd", "ssl", "pvb", "pvs"):
+    df["pv_lost_price"] = ((site.ppa_price_eur_mwh if site.ppa_price_eur_mwh is not None else series["sell"])
+                           - site.export_fee_eur_mwh)
+    for nm in ("xpv", "ch", "dis", "soc", "rup", "rdn", "mup", "mdn", "mbu", "mbd", "ssl", "pvb", "pvs", "prd", "pmd", "pss"):
         if nm not in df:
             df[nm] = 0.0
     return DispatchResult(df=df, objective_eur=-total, status=msgs)

@@ -17,6 +17,8 @@ from .data.load import normalize_load, shopping_centre
 from .data.omie import day_ahead_prices
 from .data.pvgis import MOUNTINGS, map_to_index, pv_profile_per_kwp
 from .dispatch import Battery, Markets, Site, simulate_year
+
+DT_H = 0.25  # h, passo da simulação
 from .finance import financing, annual_energy, annual_streams, investment_case
 from .tariffs import TAR_2026, contracted_power_cost, import_adder_eur_mwh
 
@@ -419,6 +421,100 @@ def energy_flows(df: pd.DataFrame) -> dict:
     return {k: float(v.sum() * mwh) for k, v in {
         "PV → consumo": pl, "PV → bateria": pb, "PV → rede": pg, "Bateria → consumo": bl,
         "Bateria → rede": bg, "Rede → consumo": gl, "Rede → bateria": gb}.items()}
+
+
+BESS_MARKETS = ["Mercado diário", "Mercado intradiário", "aFRR", "mFRR", "Consumo do local", "Carga com PV",
+                "Sem programação"]
+BESS_GROUPS = {"Mercado diário": "Mercados de energia", "Mercado intradiário": "Mercados de energia",
+               "aFRR": "Serviços de sistema", "mFRR": "Serviços de sistema",
+               "Consumo do local": "Consumo do local", "Carga com PV": "Carga com PV"}
+
+
+def bess_market_alloc(df: pd.DataFrame, cfg: ProjectConfig, bess_kw: float) -> pd.DataFrame:
+    """Potência da bateria (kW) atribuída a cada mercado em cada quarto de hora do 1.º ano.
+
+    A energia programada (carga + descarga) conta primeiro: a descarga para o consumo é "Consumo do
+    local", a carga a partir do PV é "Carga com PV" e as compras/vendas à rede são do mercado diário ou
+    do intradiário, conforme o preço que o despacho usou (intradiário quando é melhor que o diário).
+    A potência que sobra pode estar reservada para serviços de sistema: conta a banda adjudicada
+    (aFRR x horas aceites, mFRR) no sentido com mais reserva. O resto é potência sem programação."""
+    P = bess_kw * cfg.bess_availability
+    ch, dis, load, pv = (df[c].values.astype(float) for c in ("ch", "dis", "load", "pv"))
+    pl = np.minimum(pv, load)
+    pb = np.minimum(pv - pl, ch)                    # carga com PV
+    gb = ch - pb                                    # carga com energia da rede
+    bl = np.minimum(dis, np.maximum(load - pl, 0))  # descarga para o consumo
+    bg = dis - bl                                   # descarga para a rede
+    da = df["da_price"].values.astype(float)
+    sell_id = df["sell"].values > da + 1e-9
+    buy_id = df["buy"].values < da - 1e-9
+    md = np.where(sell_id, 0, bg) + np.where(buy_id, 0, gb)
+    mi = np.where(sell_id, bg, 0) + np.where(buy_id, gb, 0)
+    en = ch + dis
+    scale = np.where(en > P, P / np.maximum(en, 1e-9), 1.0)   # carga e descarga em simultâneo (raro)
+    acc = cfg.afrr_acceptance
+    a_up, a_dn = df["rup"].values * acc, df["rdn"].values * acc
+    m_up, m_dn = df["mup"].values.astype(float), df["mdn"].values.astype(float)
+    tot = np.maximum(a_up + m_up, a_dn + m_dn)
+    res = np.minimum(tot, np.maximum(P - en, 0.0))
+    a_w, m_w = np.maximum(a_up, a_dn), np.maximum(m_up, m_dn)
+    a_sh = np.where(a_w + m_w > 0, a_w / np.maximum(a_w + m_w, 1e-9), 0.0)
+    out = pd.DataFrame({"Mercado diário": md * scale, "Mercado intradiário": mi * scale,
+                        "aFRR": res * a_sh, "mFRR": res * (1 - a_sh),
+                        "Consumo do local": bl * scale, "Carga com PV": pb * scale}, index=df.index)
+    out["Sem programação"] = np.maximum(P - out.sum(axis=1).values, 0.0)
+    return out
+
+
+def bess_market_split(df: pd.DataFrame, cfg: ProjectConfig, bess_kw: float) -> pd.DataFrame | None:
+    """Repartição da programação da bateria por mercado no 1.º ano.
+
+    Colunas: MW·h atribuídos, % do tempo x potência disponível, % da potência programada (sem a parte
+    sem programação) e energia descarregada e carregada (MWh), incluindo as ativações de reserva."""
+    if not bess_kw or df is None or "ch" not in df:
+        return None
+    al = bess_market_alloc(df, cfg, bess_kw)
+    mwh = al.sum() * DT_H / 1000
+    tot = float(mwh.sum())
+    prog = float(mwh.drop("Sem programação").sum())
+    if tot <= 0:
+        return None
+    ch, dis, load, pv = (df[c].values.astype(float) for c in ("ch", "dis", "load", "pv"))
+    pl = np.minimum(pv, load)
+    pb = np.minimum(pv - pl, ch)
+    bl = np.minimum(dis, np.maximum(load - pl, 0))
+    da = df["da_price"].values.astype(float)
+    sell_id = df["sell"].values > da + 1e-9
+    buy_id = df["buy"].values < da - 1e-9
+    bg, gb = dis - bl, ch - pb
+    k = DT_H / 1000
+    acc = cfg.afrr_acceptance
+    mu = float(df["mfrr_a_up"].iloc[0]) if "mfrr_a_up" in df else cfg.mfrr_up_act_rate
+    mdn = float(df["mfrr_a_dn"].iloc[0]) if "mfrr_a_dn" in df else cfg.mfrr_dn_act_rate
+    dis_e = {"Mercado diário": bg[~sell_id].sum() * k, "Mercado intradiário": bg[sell_id].sum() * k,
+             "aFRR": df["rup"].sum() * acc * cfg.afrr_act_rate * k, "mFRR": df["mup"].sum() * mu * k,
+             "Consumo do local": bl.sum() * k, "Carga com PV": 0.0, "Sem programação": 0.0}
+    ch_e = {"Mercado diário": gb[~buy_id].sum() * k, "Mercado intradiário": gb[buy_id].sum() * k,
+            "aFRR": df["rdn"].sum() * acc * cfg.afrr_act_rate * k, "mFRR": df["mdn"].sum() * mdn * k,
+            "Consumo do local": 0.0, "Carga com PV": pb.sum() * k, "Sem programação": 0.0}
+    out = pd.DataFrame({
+        "MW·h no 1.º ano": mwh,
+        "% do tempo x potência": 100 * mwh / tot,
+        "% da programação": [100 * mwh[i] / prog if prog > 0 and i != "Sem programação" else None for i in mwh.index],
+        "Energia descarregada (MWh)": pd.Series(dis_e),
+        "Energia carregada (MWh)": pd.Series(ch_e),
+    }).loc[BESS_MARKETS]
+    keep = (out["MW·h no 1.º ano"] > 1e-3) | (out["Energia descarregada (MWh)"] > 1e-3) | (out["Energia carregada (MWh)"] > 1e-3)
+    keep["Sem programação"] = True
+    return out[keep]
+
+
+def bess_market_groups(split: pd.DataFrame) -> pd.DataFrame:
+    """Resumo por grupo: serviços de sistema, mercados de energia, consumo do local e carga com PV."""
+    g = split.drop("Sem programação", errors="ignore")
+    g = g.groupby(g.index.map(BESS_GROUPS), sort=False)[["MW·h no 1.º ano", "% do tempo x potência", "% da programação"]].sum()
+    order = [x for x in ("Serviços de sistema", "Mercados de energia", "Consumo do local", "Carga com PV") if x in g.index]
+    return g.loc[order]
 
 
 def _emissions(cfg: ProjectConfig, e1: dict, eb: dict) -> pd.DataFrame:

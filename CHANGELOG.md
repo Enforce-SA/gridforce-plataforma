@@ -3,6 +3,10 @@
 Cada versão publicada em Produção tem um número (maior.menor.correção), a data e a descrição das alterações.
 As alterações são primeiro publicadas e testadas no ambiente de Qualidade.
 
+## 0.13.4 (2026-12-03)
+- Nova secção "Programação da bateria por mercado" no relatório Word (PT/EN) e nos resultados da aplicação: percentagem da potência da bateria programada em serviços de sistema (aFRR, mFRR), em mercados de energia (diário e intradiário), no consumo do local e na carga com PV, e quanto tempo fica sem programação, no 1.º ano.
+- Conta-se a potência atribuída a cada mercado em cada quarto de hora (MW·h): primeiro a carga e a descarga programadas, depois a banda de reserva adjudicada (aFRR só nas horas com oferta aceite). A tabela mostra também a energia descarregada e carregada por mercado, incluindo a energia ativada nas reservas, e um gráfico mensal com a repartição.
+
 ## 0.13.3 (2026-12-03)
 - Novo campo "Quebra anual dos preços de serviços de sistema (%)", junto à escalada anual dos preços (0% por omissão). Reduz todos os anos, de forma composta, os preços de aFRR e mFRR (capacidade e ativação), para refletir a descida esperada com a entrada de mais baterias nestes mercados. Soma-se à escalada: com 3% de escalada e 5% de quebra, os serviços de sistema descem cerca de 2% por ano. O 1.º ano fica com os preços atuais.
 - A quebra aparece no value stack anual, no cashflow, nas sensibilidades, na tabela "Preços aplicados por ano" e no relatório Word, e fica gravada no projeto. Projetos já gravados abrem com 0% (mesmos resultados).

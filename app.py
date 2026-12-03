@@ -34,6 +34,8 @@ from gridforce.data.pvgis import MOUNTING_DEFAULT, MOUNTINGS
 from gridforce.data.load import load_template_xlsx, normalize_load, parse_load_file
 from gridforce.presets import CAPEX_MODES, capex_mode, config_from_dict, portfolio_excel, portfolio_table, scenario_comparison
 from gridforce.project import compare as compare_variants
+from gridforce.project import bess_market_alloc, bess_market_groups, bess_market_split
+from gridforce.report import MARKET_COLORS
 from gridforce import sensitivity as sens
 from gridforce import library as lib
 from gridforce.version import VERSION, DATE as VERSION_DATE
@@ -1235,6 +1237,47 @@ with tab_res:
                         link=dict(source=src, target=tgt, value=val, color="rgba(174,192,0,0.35)"),
                         valueformat=",.0f", valuesuffix=" MWh"))
                     fig.update_layout(height=380, margin=dict(t=20, b=20))
+                    st.plotly_chart(_style(fig), width="stretch")
+
+        # ---------------------------------------------- programação da bateria por mercado
+        _bv = [x for x in res.variants if x.variant.bess_kwh > 0 and x.variant.bess_kw > 0]
+        if _bv:
+            st.subheader(T("Programação da bateria por mercado"))
+            _bn = [x.variant.name for x in _bv]
+            vname_m = st.selectbox(T("Variante    "), _bn, index=_bn.index(best["Variante"]) if best["Variante"] in _bn else 0,
+                                   key="mkt_pick")
+            rm = next(x for x in _bv if x.variant.name == vname_m)
+            spl = bess_market_split(rm.dispatch_y1, res.config, rm.variant.bess_kw)
+            if spl is not None:
+                grp = bess_market_groups(spl)
+                gcols = st.columns(len(grp) + 1)
+                for col_, (g_, x_) in zip(gcols, grp.iterrows()):
+                    col_.metric(T(g_), f"{x_['% da programação']:,.1f}%", help=T("Percentagem da potência programada (MW·h) no 1.º ano."))
+                gcols[-1].metric(T("Sem programação (% do tempo)"), f"{spl.loc['Sem programação', '% do tempo x potência']:,.1f}%",
+                                 help=T("Percentagem do tempo x potência em que a bateria não tem programação."))
+                c1, c2 = st.columns([1, 1])
+                with c1:
+                    st.dataframe(TD(spl.rename(index=T)), width="stretch",
+                                 column_config={T("MW·h no 1.º ano"): st.column_config.NumberColumn(format="%.0f"),
+                                                T("% do tempo x potência"): st.column_config.NumberColumn(format="%.1f%%"),
+                                                T("% da programação"): st.column_config.NumberColumn(format="%.1f%%"),
+                                                T("Energia descarregada (MWh)"): st.column_config.NumberColumn(format="%.0f"),
+                                                T("Energia carregada (MWh)"): st.column_config.NumberColumn(format="%.0f")})
+                    st.caption(T("A carga e a descarga programadas contam primeiro; a potência que sobra pode ficar "
+                                 "reservada para serviços de sistema (banda adjudicada: aFRR só nas horas com oferta "
+                                 "aceite). A energia carregada com PV é depois vendida no mercado."))
+                with c2:
+                    al = bess_market_alloc(rm.dispatch_y1, res.config, rm.variant.bess_kw)
+                    al.index = al.index.tz_localize(None) if al.index.tz is not None else al.index
+                    mm = al.resample("MS").sum()
+                    mm = 100 * mm.div(mm.sum(axis=1).replace(0, np.nan), axis=0).fillna(0)
+                    fig = go.Figure()
+                    for c_ in mm.columns:
+                        if mm[c_].sum() > 0.05:
+                            fig.add_bar(x=mm.index.strftime("%m/%y"), y=mm[c_], name=T(c_),
+                                        marker_color=MARKET_COLORS.get(c_))
+                    fig.update_layout(barmode="stack", yaxis_title=T("% da potência da bateria"), yaxis_range=[0, 100])
+                    _legend_below(fig, height=360)
                     st.plotly_chart(_style(fig), width="stretch")
 
         st.subheader(T("Relatório e exportação"))

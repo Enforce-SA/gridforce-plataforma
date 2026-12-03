@@ -653,3 +653,40 @@ EN.update({
         "Capacity = power x duration. The battery size belongs to each variant: it can also be changed in the "
         "table in tab 4 (set 0 kW for a PV-only variant).",
 })
+
+EN.update({
+    "Programação da bateria por mercado": "Battery scheduling by market",
+    "Mercado diário": "Day-ahead market", "Carga com PV": "Charging from PV", "Sem programação": "Unscheduled",
+    "Serviços de sistema": "Ancillary services", "Mercados de energia": "Energy markets",
+    "MW·h no 1.º ano": "MW·h in year 1", "% do tempo x potência": "% of time x power",
+    "% da programação": "% of scheduled", "Energia descarregada (MWh)": "Energy discharged (MWh)",
+    "Energia carregada (MWh)": "Energy charged (MWh)", "Mercado": "Market", "Grupo": "Group",
+    "MW·h": "MW·h", "% do tempo": "% of time", "MWh descarregados": "MWh discharged", "MWh carregados": "MWh charged",
+    "% da potência da bateria": "% of battery power", "Sem programação (% do tempo)": "Unscheduled (% of time)", "Variante    ": "Variant",
+    "Percentagem da potência programada (MW·h) no 1.º ano.": "Share of scheduled power (MW·h) in year 1.",
+    "Percentagem do tempo x potência em que a bateria não tem programação.":
+        "Share of time x power in which the battery has no schedule.",
+    "No 1.º ano, {ss} da potência programada da bateria fica em serviços de sistema e {md} em "
+    "mercados de energia (diário e intradiário). A bateria fica sem programação {idle} do tempo.":
+        "In year 1, {ss} of the battery's scheduled power goes to ancillary services and {md} to energy markets "
+        "(day-ahead and intraday). The battery is unscheduled {idle} of the time.",
+    "Potência da bateria atribuída a cada mercado em cada quarto de hora, somada no 1.º ano (MW·h). "
+    "A carga e a descarga programadas contam primeiro; a potência que sobra pode ficar reservada "
+    "para serviços de sistema (banda adjudicada: aFRR só nas horas com oferta aceite). "
+    "\"% do tempo\" é sobre toda a potência disponível; \"% da programação\" exclui a parte sem "
+    "programação. A energia carregada com PV é depois vendida no mercado. As MWh descarregadas e "
+    "carregadas incluem a energia ativada nas reservas.":
+        "Battery power allocated to each market in every quarter-hour, summed over year 1 (MW·h). "
+        "Scheduled charging and discharging count first; the remaining power can be reserved for ancillary "
+        "services (awarded band: aFRR only in hours with an accepted bid). \"% of time\" is over all available "
+        "power; \"% of scheduled\" excludes the unscheduled part. Energy charged from PV is later sold on the "
+        "market. MWh discharged and charged include the energy activated in reserves.",
+    "Repartição mensal da potência da bateria por mercado no 1.º ano.":
+        "Monthly split of battery power by market in year 1.",
+    "A carga e a descarga programadas contam primeiro; a potência que sobra pode ficar "
+    "reservada para serviços de sistema (banda adjudicada: aFRR só nas horas com oferta "
+    "aceite). A energia carregada com PV é depois vendida no mercado.":
+        "Scheduled charging and discharging count first; the remaining power can be reserved for ancillary "
+        "services (awarded band: aFRR only in hours with an accepted bid). Energy charged from PV is later sold "
+        "on the market.",
+})

@@ -28,7 +28,7 @@ from docx.shared import Cm, Pt, RGBColor  # noqa: E402
 from . import i18n  # noqa: E402
 from . import sensitivity as sens  # noqa: E402
 from .i18n import T  # noqa: E402
-from .project import bess_market_alloc, bess_market_groups, bess_market_split  # noqa: E402
+from .project import bess_market_alloc, bess_market_groups, bess_market_split, pv_split  # noqa: E402
 from .version import DATE, VERSION  # noqa: E402
 
 LOGO = Path(__file__).resolve().parent.parent / "assets" / "enforce_logo.png"
@@ -541,12 +541,20 @@ def to_docx(res, vname: str, buf, price_scen: dict | None = None, sens_pct: floa
     if split is not None:
         heading(doc, T("Programação da bateria por mercado"), 2)
         grp = bess_market_groups(split)
-        ss = float(grp["% da programação"].get("Serviços de sistema", 0.0))
-        en_ = float(grp["% da programação"].get("Mercados de energia", 0.0))
-        para(doc, T("No 1.º ano, {ss} da potência programada da bateria fica em serviços de sistema e {md} em "
-                    "mercados de energia (diário e intradiário). A bateria fica sem programação {idle} do tempo.").format(
-            ss=f"{num(ss, 1)}%", md=f"{num(en_, 1)}%",
+        ss = float(grp["% do tempo x potência"].get("Serviços de sistema", 0.0))
+        en_ = float(grp["% do tempo x potência"].get("Mercados de energia", 0.0))
+        ssp = float(grp["% da programação"].get("Serviços de sistema", 0.0))
+        enp = float(grp["% da programação"].get("Mercados de energia", 0.0))
+        para(doc, T("No 1.º ano, {ss} da potência da bateria fica em serviços de sistema e {md} em mercados de energia "
+                    "(diário e intradiário), ou seja {ssp} e {mdp} da potência programada. "
+                    "A bateria fica sem programação {idle} do tempo.").format(
+            ss=f"{num(ss, 1)}%", md=f"{num(en_, 1)}%", ssp=f"{num(ssp, 1)}%", mdp=f"{num(enp, 1)}%",
             idle=f"{num(split.loc['Sem programação', '% do tempo x potência'], 1)}%"))
+        if cfg.bess_ss_share is not None and (cfg.afrr or cfg.mfrr):
+            para(doc, T("Afetação imposta: {p} da potência da bateria reservada para serviços de sistema; "
+                        "o resto fica para os mercados de energia e o consumo.").format(p=pct(cfg.bess_ss_share, 0)))
+        else:
+            para(doc, T("Afetação automática: o otimizador decide a repartição em cada quarto de hora."))
         rows = [[T(i), num(x["MW·h no 1.º ano"], 0), f"{num(x['% do tempo x potência'], 1)}%",
                  "" if _nan(x["% da programação"]) else f"{num(x['% da programação'], 1)}%",
                  num(x["Energia descarregada (MWh)"], 0), num(x["Energia carregada (MWh)"], 0)]
@@ -558,12 +566,22 @@ def to_docx(res, vname: str, buf, price_scen: dict | None = None, sens_pct: floa
                 f"{num(x['% da programação'], 1)}%"] for i, x in grp.iterrows()], widths=[6, 3, 3, 3.5])
         caption(doc, T("Potência da bateria atribuída a cada mercado em cada quarto de hora, somada no 1.º ano (MW·h). "
                        "A carga e a descarga programadas contam primeiro; a potência que sobra pode ficar reservada "
-                       "para serviços de sistema (banda adjudicada: aFRR só nas horas com oferta aceite). "
+                       "para serviços de sistema (banda oferecida em aFRR e mFRR, que fica bloqueada mesmo quando a oferta não é aceite). "
                        "\"% do tempo\" é sobre toda a potência disponível; \"% da programação\" exclui a parte sem "
                        "programação. A energia carregada com PV é depois vendida no mercado. As MWh descarregadas e "
                        "carregadas incluem a energia ativada nas reservas."))
         figure(doc, _market_chart(bess_market_alloc(r.dispatch_y1, cfg, v.bess_kw)))
         caption(doc, T("Repartição mensal da potência da bateria por mercado no 1.º ano."))
+
+    pvs = pv_split(r.dispatch_y1, cfg) if has_pv else None
+    if pvs is not None:
+        heading(doc, T("Destino da produção PV"), 2)
+        if cfg.pv_bess_share is not None and has_bess:
+            para(doc, T("Afetação imposta: {p} da produção PV para carregar a bateria.").format(p=pct(cfg.pv_bess_share, 0)))
+        table(doc, [T("Destino"), T("MWh no 1.º ano"), T("% da produção PV")],
+              [[T(i), num(x["MWh no 1.º ano"], 0), f"{num(x['% da produção PV'], 1)}%"] for i, x in pvs.iterrows()],
+              widths=[7, 4, 4])
+        caption(doc, T("Produção PV disponível no 1.º ano repartida pelo destino da energia."))
 
     heading(doc, T("Cashflow descontado acumulado"), 2)
     figure(doc, _cum_chart(res, vname))
@@ -718,7 +736,12 @@ def to_docx(res, vname: str, buf, price_scen: dict | None = None, sens_pct: floa
             pairs.append((T("Comissão do agregador (BSP)"), pct(cfg.bsp_fee_pct, 1)))
         if getattr(cfg, "ancillary_decline_yr", 0.0):
             pairs.append((T("Quebra anual dos preços de serviços de sistema"), pct(cfg.ancillary_decline_yr, 1)))
+        pairs.append((T("Potência da bateria para serviços de sistema"),
+                      pct(cfg.bess_ss_share, 0) + " (" + T("imposta") + ")" if cfg.bess_ss_share is not None
+                      else T("Automática (otimizada)")))
         kv_table(doc, pairs)
+    if cfg.pv_bess_share is not None:
+        kv_table(doc, [(T("Produção PV para carregar a bateria"), pct(cfg.pv_bess_share, 0) + " (" + T("imposta") + ")")])
     if res.audit:
         heading(doc, T("Auditoria da execução"), 2)
         table(doc, [T("Verificação"), T("Valor")],

@@ -30,7 +30,7 @@ To start a new project, click **➕ New project** (above the tabs). The project'
 
 **3. Markets, tariffs and finance.**
 
-- **Markets:** OMIE price period (the 12 months up to the chosen date), day-ahead arbitrage, aFRR, intraday and mFRR. For ancillary services, the activation rate and "accepted bids" have a large impact. GridCog uses 50% accepted bids.
+- **Markets:** OMIE price period (the 12 months up to the chosen date), day-ahead arbitrage, aFRR, intraday and mFRR. For ancillary services, the activation rate and "accepted bids" have a large impact. GridCog uses 50% accepted bids. Under "Battery and PV allocation" you can let the optimiser decide (automatic) or fix the % of battery power for ancillary services and the % of PV output that charges the battery.
 - **Tariffs:** voltage level (ERSE network tariffs), other purchase costs, and PV sales to the market or at a fixed price (PPA).
 - **Finance:** start year, duration, discount rate, licensing and grid connection (separate from equipment capex), O&M and insurance (in EUR/year or EUR/day), grid emission factor, price escalation and residual value. Under **Financing and taxes** you can add debt and corporate tax. With these at zero, the case is pre-tax and all-equity, as in GridCog.
 - **Fast mode** simulates the first and last year and interpolates the rest. It is enough to compare variants. Turn it off for a more precise final run.

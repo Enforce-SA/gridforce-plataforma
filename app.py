@@ -34,7 +34,7 @@ from gridforce.data.pvgis import MOUNTING_DEFAULT, MOUNTINGS
 from gridforce.data.load import load_template_xlsx, normalize_load, parse_load_file
 from gridforce.presets import CAPEX_MODES, capex_mode, config_from_dict, portfolio_excel, portfolio_table, scenario_comparison
 from gridforce.project import compare as compare_variants
-from gridforce.project import bess_market_alloc, bess_market_groups, bess_market_split
+from gridforce.project import bess_market_alloc, bess_market_groups, bess_market_split, pv_split
 from gridforce.report import MARKET_COLORS
 from gridforce import sensitivity as sens
 from gridforce import spread as spr
@@ -600,6 +600,24 @@ with tab_mkt:
         m_cap_dn = st.number_input(T("Preço de capacidade mFRR a descer (EUR/MW/h)"), min_value=0.0, disabled=not mfrr,
                                    value=P("Preço de capacidade mFRR a descer (EUR/MW/h)", 0.0),
                                    help=T("Fica a 0 porque em Portugal não existe banda mFRR a descer: os leilões da ERSE (produto BmFRR) só contratam banda a subir. A mFRR a descer continua a ser valorizada pela energia ativada. Preencher só se vier a existir um produto de banda a descer (ex.: mercado diário de banda mFRR, em implementação pela REN)."))
+        st.subheader(T("Afetação da bateria e do PV"))
+        ALLOC = ["Automática (otimizada)", "Imposta"]
+        ss_mode = st.selectbox(T("Afetação da bateria"), ALLOC, format_func=T,
+                               index=ALLOC.index(P("Afetação da bateria", ALLOC[0])) if P("Afetação da bateria", ALLOC[0]) in ALLOC else 0,
+                               help=T("Automática: o otimizador decide, em cada quarto de hora, quanto da bateria vai para serviços de sistema e para os mercados de energia. Imposta: fixa a percentagem da potência da bateria reservada para serviços de sistema (aFRR + mFRR); o resto fica para o mercado diário, o intradiário e o consumo."))
+        ss_pct = st.number_input(T("Potência da bateria para serviços de sistema (%)"), min_value=0.0, max_value=100.0,
+                                 value=float(P("Potência da bateria para serviços de sistema (%)", 50.0)),
+                                 disabled=ss_mode == ALLOC[0],
+                                 help=T("Banda a subir oferecida em aFRR + mFRR = esta % da potência, em todos os quartos de hora (a descer fica até esta %). A carga e a descarga nos mercados de energia ficam limitadas ao resto da potência. Precisa de aFRR ou mFRR ligados."))
+        if ss_mode != ALLOC[0] and not (afrr or mfrr):
+            st.warning(T("A afetação imposta só se aplica com aFRR ou mFRR ligados."))
+        pv_mode = st.selectbox(T("Afetação do PV"), ALLOC, format_func=T,
+                               index=ALLOC.index(P("Afetação do PV", ALLOC[0])) if P("Afetação do PV", ALLOC[0]) in ALLOC else 0,
+                               help=T("Automática: o otimizador decide quanto PV carrega a bateria. Imposta: fixa a percentagem da produção PV que carrega a bateria (em cada semana ou dia de otimização); o resto vai para o consumo e para a rede (PPA ou mercado)."))
+        pv_pct = st.number_input(T("Produção PV para carregar a bateria (%)"), min_value=0.0, max_value=100.0,
+                                 value=float(P("Produção PV para carregar a bateria (%)", 20.0)),
+                                 disabled=pv_mode == ALLOC[0],
+                                 help=T("Percentagem da produção PV disponível que vai para a bateria. Se a bateria não tiver espaço, fica abaixo e o relatório mostra o valor real."))
     with c2:
         st.subheader(T("Tarifas"))
         lvl = st.selectbox(T("Nível de tensão (tarifa de acesso ERSE)"), LEVELS, format_func=T, index=LEVELS.index(P("Nível de tensão", "MT")))
@@ -791,7 +809,9 @@ def _current_project() -> dict:
         "Ajuste dos preços de capacidade aFRR (%)": cap_scale * 100, "Intradiário": intra,
         "Vantagem do intradiário capturada (%)": capt * 100, "mFRR": mfrr, "Ativação mFRR a subir (%)": m_up * 100,
         "Ativação mFRR a descer (%)": m_dn * 100, "Preço de capacidade mFRR a subir (EUR/MW/h)": m_cap_up,
-        "Preço de capacidade mFRR a descer (EUR/MW/h)": m_cap_dn, "Nível de tensão": lvl, "Outros custos na compra (EUR/MWh)": extra,
+        "Preço de capacidade mFRR a descer (EUR/MW/h)": m_cap_dn, "Afetação da bateria": ss_mode,
+        "Potência da bateria para serviços de sistema (%)": ss_pct, "Afetação do PV": pv_mode,
+        "Produção PV para carregar a bateria (%)": pv_pct, "Nível de tensão": lvl, "Outros custos na compra (EUR/MWh)": extra,
         "Comissão na venda (EUR/MWh)": fee, "Venda da energia PV injetada": sale, "Preço fixo no 1.º ano (EUR/MWh)": ppa,
         "Aumento anual do preço fixo (EUR/MWh por ano)": ppa_esc, "Ano de início": int(start_year),
         "Duração (anos)": int(years), "Taxa de desconto (%)": disc * 100, "Modo rápido": fast,
@@ -911,6 +931,8 @@ if run:
         arbitrage=arbitrage, afrr=afrr, afrr_act_rate=act, afrr_duration_h=dur, afrr_acceptance=acc, afrr_cap_scale=cap_scale,
         intraday=intra, intraday_capture=capt, mfrr=mfrr, mfrr_up_act_rate=m_up, mfrr_dn_act_rate=m_dn,
         mfrr_up_cap_eur_mw_h=m_cap_up, mfrr_dn_cap_eur_mw_h=m_cap_dn,
+        bess_ss_share=ss_pct / 100 if ss_mode == "Imposta" else None,
+        pv_bess_share=pv_pct / 100 if pv_mode == "Imposta" else None,
         prices_start=(pd.Timestamp(p_end) - pd.DateOffset(years=1) + pd.Timedelta(days=1)).date(), prices_end=p_end,
         start_year=int(start_year), years=int(years), discount_rate=disc, fast=fast,
         horizon_days=1 if hor.startswith("Dia") else 7,
@@ -1255,8 +1277,10 @@ with tab_res:
                 grp = bess_market_groups(spl)
                 gcols = st.columns(len(grp) + 1)
                 for col_, (g_, x_) in zip(gcols, grp.iterrows()):
-                    col_.metric(T(g_), f"{x_['% da programação']:,.1f}%", help=T("Percentagem da potência programada (MW·h) no 1.º ano."))
-                gcols[-1].metric(T("Sem programação (% do tempo)"), f"{spl.loc['Sem programação', '% do tempo x potência']:,.1f}%",
+                    col_.metric(T(g_), f"{x_['% do tempo x potência']:,.1f}%",
+                                help=T("Percentagem da potência da bateria (MW·h) no 1.º ano. Sobre a potência programada: {p}.").format(
+                                    p=f"{x_['% da programação']:,.1f}%"))
+                gcols[-1].metric(T("Sem programação"), f"{spl.loc['Sem programação', '% do tempo x potência']:,.1f}%",
                                  help=T("Percentagem do tempo x potência em que a bateria não tem programação."))
                 c1, c2 = st.columns([1, 1])
                 with c1:
@@ -1267,8 +1291,18 @@ with tab_res:
                                                 T("Energia descarregada (MWh)"): st.column_config.NumberColumn(format="%.0f"),
                                                 T("Energia carregada (MWh)"): st.column_config.NumberColumn(format="%.0f")})
                     st.caption(T("A carga e a descarga programadas contam primeiro; a potência que sobra pode ficar "
-                                 "reservada para serviços de sistema (banda adjudicada: aFRR só nas horas com oferta "
-                                 "aceite). A energia carregada com PV é depois vendida no mercado."))
+                                 "reservada para serviços de sistema (banda oferecida em aFRR e mFRR, que fica bloqueada "
+                                 "mesmo quando a oferta não é aceite). A energia carregada com PV é depois vendida no mercado."))
+                    st.caption(T("Afetação imposta: {p} da potência da bateria reservada para serviços de sistema; "
+                                 "o resto fica para os mercados de energia e o consumo.").format(p=f"{res.config.bess_ss_share:.0%}")
+                               if res.config.bess_ss_share is not None else
+                               T("Afetação automática: o otimizador decide a repartição em cada quarto de hora."))
+                    pvs = pv_split(rm.dispatch_y1, res.config)
+                    if pvs is not None:
+                        st.markdown("**" + T("Destino da produção PV") + "**")
+                        st.dataframe(TD(pvs.rename(index=T)), width="stretch",
+                                     column_config={T("MWh no 1.º ano"): st.column_config.NumberColumn(format="%.0f"),
+                                                    T("% da produção PV"): st.column_config.NumberColumn(format="%.1f%%")})
                 with c2:
                     al = bess_market_alloc(rm.dispatch_y1, res.config, rm.variant.bess_kw)
                     al.index = al.index.tz_localize(None) if al.index.tz is not None else al.index

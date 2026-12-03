@@ -3,6 +3,11 @@
 Cada versão publicada em Produção tem um número (maior.menor.correção), a data e a descrição das alterações.
 As alterações são primeiro publicadas e testadas no ambiente de Qualidade.
 
+## 0.13.6 (2026-12-03)
+- Afetação imposta da bateria e do PV (separador Mercados, "Afetação da bateria e do PV"). Por omissão continua automática (o otimizador decide). Em "Imposta" indica-se a % da potência da bateria reservada para serviços de sistema (banda a subir aFRR + mFRR igual a essa % em todos os quartos de hora; carga e descarga nos mercados de energia limitadas ao resto) e a % da produção PV que carrega a bateria (em cada janela de otimização; o resto vai para o consumo e para a rede). Fica gravado no projeto.
+- "Programação da bateria por mercado" passa a contar a banda oferecida (bloqueia a potência mesmo quando a oferta aFRR não é aceite), para bater certo com a afetação imposta. Os indicadores mostram a % da potência da bateria; a % da potência programada continua na tabela.
+- Nova tabela "Destino da produção PV" (consumo, bateria, PPA, mercado, cortado) no relatório Word e na aplicação. O relatório indica se a afetação é automática ou imposta.
+
 ## 0.13.5 (2026-12-03)
 - Novo cálculo do spread do mercado diário nos resultados (secção "Spread do mercado diário"): em cada dia, média dos preços das N horas mais caras menos média das N horas mais baratas, com preços de 15 minutos. Segue a definição do indicador diário de spread que o OMIE publica desde agosto de 2026 (base dos futuros de spread do OMIP): durações de 1, 2 e 4 horas (também 3, 6 e 8) e dois métodos, horas não consecutivas ou bloco contínuo.
 - Zona Portugal ou Espanha (os preços espanhóis passam a ser lidos do mesmo ficheiro do OMIE), até 4 anos de histórico, com indicadores (média, P10/P90, mínimo e máximo, valor teórico por MW com 1 ciclo por dia), gráfico diário com média móvel de 30 dias, gráfico e tabela mensais, tabela por ano civil e descarga em Excel.

@@ -112,6 +112,8 @@ class ProjectConfig:
     mfrr_duration_h: float = 0.25
     mfrr_up_cap_eur_mw_h: float = 36.0         # banda mFRR a subir: leilões ERSE/REN, 2.º sem. 2026 ~36 EUR/MW/h
     mfrr_dn_cap_eur_mw_h: float = 0.0
+    pv_bess_share: float | None = None        # % da produção PV imposta para carregar a bateria (None = automática)
+    bess_ss_share: float | None = None        # % da potência da bateria imposta para serviços de sistema (None = automática)
     prices_start: dt.date = dt.date(2025, 10, 1)
     prices_end: dt.date = dt.date(2026, 9, 30)
     # financeiro
@@ -207,7 +209,8 @@ def _inputs(cfg: ProjectConfig):
                   afrr_up_act_rate=cfg.afrr_act_rate, afrr_dn_act_rate=cfg.afrr_act_rate,
                   afrr_acceptance=cfg.afrr_acceptance,
                   reserve_duration_h=cfg.afrr_duration_h,
-                  enable_afrr=afrr is not None, enable_arbitrage=cfg.arbitrage)
+                  enable_afrr=afrr is not None, enable_arbitrage=cfg.arbitrage,
+                  ss_share=cfg.bess_ss_share, pv_bess_share=cfg.pv_bess_share)
     tar = TAR_2026.get(cfg.voltage_level) if cfg.voltage_level else None
     adder = (import_adder_eur_mwh(idx, tar) if tar else np.zeros(len(idx))) + cfg.extra_import_eur_mwh
     site = Site(import_limit_kw=cfg.import_limit_kw, export_limit_kw=cfg.export_limit_kw,
@@ -412,7 +415,7 @@ def energy_flows(df: pd.DataFrame) -> dict:
     mwh = 0.25 / 1000
     pv, load, ch, dis = (df[c].values.astype(float) for c in ("pv", "load", "ch", "dis"))
     pl = np.minimum(pv, load)
-    pb = np.minimum(pv - pl, ch)
+    pb = _pv_to_bess(df, pv, pl, ch)
     pg = pv - pl - pb
     bl = np.minimum(dis, load - pl)
     bg = dis - bl
@@ -430,18 +433,27 @@ BESS_GROUPS = {"Mercado diário": "Mercados de energia", "Mercado intradiário":
                "Consumo do local": "Consumo do local", "Carga com PV": "Carga com PV"}
 
 
+def _pv_to_bess(df, pv, pl, ch):
+    """PV que carrega a bateria: o do despacho quando a afetação do PV é imposta; senão o PV que sobra
+    do consumo carrega primeiro a bateria."""
+    if "pvb" in df and float(df["pvb"].sum()) > 0:
+        return np.minimum(df["pvb"].values.astype(float), np.minimum(pv - pl, ch))
+    return np.minimum(pv - pl, ch)
+
+
 def bess_market_alloc(df: pd.DataFrame, cfg: ProjectConfig, bess_kw: float) -> pd.DataFrame:
     """Potência da bateria (kW) atribuída a cada mercado em cada quarto de hora do 1.º ano.
 
     A energia programada (carga + descarga) conta primeiro: a descarga para o consumo é "Consumo do
     local", a carga a partir do PV é "Carga com PV" e as compras/vendas à rede são do mercado diário ou
     do intradiário, conforme o preço que o despacho usou (intradiário quando é melhor que o diário).
-    A potência que sobra pode estar reservada para serviços de sistema: conta a banda adjudicada
-    (aFRR x horas aceites, mFRR) no sentido com mais reserva. O resto é potência sem programação."""
+    A potência que sobra pode estar reservada para serviços de sistema: conta a banda oferecida
+    (aFRR e mFRR, no sentido com mais reserva), que fica bloqueada mesmo nas horas em que a oferta aFRR
+    não é aceite. O resto é potência sem programação."""
     P = bess_kw * cfg.bess_availability
     ch, dis, load, pv = (df[c].values.astype(float) for c in ("ch", "dis", "load", "pv"))
     pl = np.minimum(pv, load)
-    pb = np.minimum(pv - pl, ch)                    # carga com PV
+    pb = _pv_to_bess(df, pv, pl, ch)                # carga com PV
     gb = ch - pb                                    # carga com energia da rede
     bl = np.minimum(dis, np.maximum(load - pl, 0))  # descarga para o consumo
     bg = dis - bl                                   # descarga para a rede
@@ -452,8 +464,7 @@ def bess_market_alloc(df: pd.DataFrame, cfg: ProjectConfig, bess_kw: float) -> p
     mi = np.where(sell_id, bg, 0) + np.where(buy_id, gb, 0)
     en = ch + dis
     scale = np.where(en > P, P / np.maximum(en, 1e-9), 1.0)   # carga e descarga em simultâneo (raro)
-    acc = cfg.afrr_acceptance
-    a_up, a_dn = df["rup"].values * acc, df["rdn"].values * acc
+    a_up, a_dn = df["rup"].values.astype(float), df["rdn"].values.astype(float)   # banda oferecida (bloqueia a potência)
     m_up, m_dn = df["mup"].values.astype(float), df["mdn"].values.astype(float)
     tot = np.maximum(a_up + m_up, a_dn + m_dn)
     res = np.minimum(tot, np.maximum(P - en, 0.0))
@@ -481,7 +492,7 @@ def bess_market_split(df: pd.DataFrame, cfg: ProjectConfig, bess_kw: float) -> p
         return None
     ch, dis, load, pv = (df[c].values.astype(float) for c in ("ch", "dis", "load", "pv"))
     pl = np.minimum(pv, load)
-    pb = np.minimum(pv - pl, ch)
+    pb = _pv_to_bess(df, pv, pl, ch)
     bl = np.minimum(dis, np.maximum(load - pl, 0))
     da = df["da_price"].values.astype(float)
     sell_id = df["sell"].values > da + 1e-9
@@ -507,6 +518,25 @@ def bess_market_split(df: pd.DataFrame, cfg: ProjectConfig, bess_kw: float) -> p
     keep = (out["MW·h no 1.º ano"] > 1e-3) | (out["Energia descarregada (MWh)"] > 1e-3) | (out["Energia carregada (MWh)"] > 1e-3)
     keep["Sem programação"] = True
     return out[keep]
+
+
+def pv_split(df: pd.DataFrame, cfg: ProjectConfig) -> pd.DataFrame | None:
+    """Destino da produção PV no 1.º ano (MWh e % da produção disponível)."""
+    if df is None or "pv_avail" not in df or float(df["pv_avail"].sum()) <= 0:
+        return None
+    k = DT_H / 1000
+    pv, load, ch, avail = (df[c].values.astype(float) for c in ("pv", "load", "ch", "pv_avail"))
+    pl = np.minimum(pv, load)
+    pb = _pv_to_bess(df, pv, pl, ch)
+    pg = np.maximum(pv - pl - pb, 0.0)
+    ppa = df["xpv"].values.astype(float) if "xpv" in df else np.zeros_like(pv)
+    ppa = np.minimum(ppa, pg)
+    d = {"Consumo do local": pl.sum() * k, "Carga da bateria": pb.sum() * k,
+         "Rede - preço fixo (PPA)": ppa.sum() * k, "Rede - mercado": (pg - ppa).sum() * k,
+         "Cortado (curtailment)": np.maximum(avail - pv, 0).sum() * k}
+    out = pd.DataFrame({"MWh no 1.º ano": pd.Series(d)})
+    out["% da produção PV"] = 100 * out["MWh no 1.º ano"] / max(float(avail.sum() * k), 1e-9)
+    return out[out["MWh no 1.º ano"] > 1e-3]
 
 
 def bess_market_groups(split: pd.DataFrame) -> pd.DataFrame:

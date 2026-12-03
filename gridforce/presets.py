@@ -113,6 +113,10 @@ def config_from_dict(d: dict) -> ProjectConfig:
         mfrr_dn_act_rate=_f(d, "Ativação mFRR a descer (%)", 49.0) / 100,
         mfrr_up_cap_eur_mw_h=_f(d, "Preço de capacidade mFRR a subir (EUR/MW/h)", 36.0),
         mfrr_dn_cap_eur_mw_h=_f(d, "Preço de capacidade mFRR a descer (EUR/MW/h)", 0.0),
+        bess_ss_share=(_f(d, "Potência da bateria para serviços de sistema (%)", 50.0) / 100
+                       if str(d.get("Afetação da bateria", "")).startswith("Imposta") else None),
+        pv_bess_share=(_f(d, "Produção PV para carregar a bateria (%)", 20.0) / 100
+                       if str(d.get("Afetação do PV", "")).startswith("Imposta") else None),
         prices_start=(pd.Timestamp(p_end) - pd.DateOffset(years=1) + pd.Timedelta(days=1)).date(), prices_end=p_end,
         start_year=int(_f(d, "Ano de início", 2026)), years=int(_f(d, "Duração (anos)", 16)),
         discount_rate=_f(d, "Taxa de desconto (%)", 8.0) / 100, fast=bool(d.get("Modo rápido", True)),

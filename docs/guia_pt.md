@@ -30,7 +30,7 @@ Para começar um projeto novo, carrega em **➕ Novo projeto** (por cima dos sep
 
 **3. Mercados, tarifas e finanças.**
 
-- **Mercados:** período de preços OMIE (os 12 meses até à data escolhida), arbitragem no diário, aFRR, intradiário e mFRR. Nos serviços de sistema, a taxa de ativação e as "ofertas aceites" têm grande impacto. A GridCog usa 50% de ofertas aceites.
+- **Mercados:** período de preços OMIE (os 12 meses até à data escolhida), arbitragem no diário, aFRR, intradiário e mFRR. Nos serviços de sistema, a taxa de ativação e as "ofertas aceites" têm grande impacto. A GridCog usa 50% de ofertas aceites. Em "Afetação da bateria e do PV" pode deixar-se o otimizador decidir (automática) ou impor a % da potência da bateria para serviços de sistema e a % da produção PV que carrega a bateria.
 - **Tarifas:** nível de tensão (tarifas de acesso ERSE), outros custos na compra e venda do PV ao mercado ou a preço fixo (PPA).
 - **Finanças:** ano de início, duração, taxa de desconto, licenciamento e ligação à rede (separado do capex do equipamento), custos de O&M e seguro (em EUR/ano ou EUR/dia), fator de emissões da rede, escalada de preços e valor residual. Em **Financiamento e impostos** podes juntar dívida e IRC. Com estes a zero, o caso é antes de impostos e só com capital próprio, como na GridCog.
 - **Modo rápido** simula o 1.º e o último ano e interpola os restantes. É suficiente para comparar variantes. Desliga-o para uma corrida final mais rigorosa.

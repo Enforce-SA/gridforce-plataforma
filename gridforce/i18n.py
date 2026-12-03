@@ -755,3 +755,54 @@ EN.update({
         "The battery comparison uses the Portugal zone (the simulation's).",
     "Descarregar spread (Excel)": "Download spread (Excel)",
 })
+
+EN.update({
+    "Afetação da bateria e do PV": "Battery and PV allocation", "Afetação da bateria": "Battery allocation",
+    "Afetação do PV": "PV allocation", "Automática (otimizada)": "Automatic (optimised)", "Imposta": "Fixed by user",
+    "imposta": "fixed by user",
+    "Potência da bateria para serviços de sistema (%)": "Battery power for ancillary services (%)",
+    "Potência da bateria para serviços de sistema": "Battery power for ancillary services",
+    "Produção PV para carregar a bateria (%)": "PV output to charge the battery (%)",
+    "Produção PV para carregar a bateria": "PV output to charge the battery",
+    "Automática: o otimizador decide, em cada quarto de hora, quanto da bateria vai para serviços de sistema e para os mercados de energia. Imposta: fixa a percentagem da potência da bateria reservada para serviços de sistema (aFRR + mFRR); o resto fica para o mercado diário, o intradiário e o consumo.":
+        "Automatic: the optimiser decides, every quarter-hour, how much of the battery goes to ancillary services and to energy markets. Fixed: sets the share of battery power reserved for ancillary services (aFRR + mFRR); the rest is left for day-ahead, intraday and site load.",
+    "Banda a subir oferecida em aFRR + mFRR = esta % da potência, em todos os quartos de hora (a descer fica até esta %). A carga e a descarga nos mercados de energia ficam limitadas ao resto da potência. Precisa de aFRR ou mFRR ligados.":
+        "Upward band offered in aFRR + mFRR = this % of power in every quarter-hour (downward up to this %). Charging and discharging in energy markets are limited to the remaining power. Needs aFRR or mFRR switched on.",
+    "A afetação imposta só se aplica com aFRR ou mFRR ligados.": "The fixed allocation only applies with aFRR or mFRR switched on.",
+    "Automática: o otimizador decide quanto PV carrega a bateria. Imposta: fixa a percentagem da produção PV que carrega a bateria (em cada semana ou dia de otimização); o resto vai para o consumo e para a rede (PPA ou mercado).":
+        "Automatic: the optimiser decides how much PV charges the battery. Fixed: sets the share of PV output that charges the battery (in each optimisation week or day); the rest goes to site load and to the grid (PPA or market).",
+    "Percentagem da produção PV disponível que vai para a bateria. Se a bateria não tiver espaço, fica abaixo e o relatório mostra o valor real.":
+        "Share of available PV output that goes to the battery. If the battery has no room it ends up lower, and the report shows the actual value.",
+    "A carga e a descarga programadas contam primeiro; a potência que sobra pode ficar reservada "
+    "para serviços de sistema (banda oferecida em aFRR e mFRR, que fica bloqueada mesmo quando a oferta não é aceite). "
+    "\"% do tempo\" é sobre toda a potência disponível; \"% da programação\" exclui a parte sem "
+    "programação. A energia carregada com PV é depois vendida no mercado. As MWh descarregadas e "
+    "carregadas incluem a energia ativada nas reservas.":
+        "Scheduled charging and discharging count first; the remaining power can be reserved for ancillary services "
+        "(band offered in aFRR and mFRR, which stays blocked even when the bid is not accepted). \"% of time\" is over all "
+        "available power; \"% of scheduled\" excludes the unscheduled part. Energy charged from PV is later sold on the "
+        "market. MWh discharged and charged include the energy activated in reserves.",
+    "A carga e a descarga programadas contam primeiro; a potência que sobra pode ficar "
+    "reservada para serviços de sistema (banda oferecida em aFRR e mFRR, que fica bloqueada "
+    "mesmo quando a oferta não é aceite). A energia carregada com PV é depois vendida no mercado.":
+        "Scheduled charging and discharging count first; the remaining power can be reserved for ancillary services "
+        "(band offered in aFRR and mFRR, which stays blocked even when the bid is not accepted). Energy charged from PV "
+        "is later sold on the market.",
+    "Afetação imposta: {p} da potência da bateria reservada para serviços de sistema; "
+    "o resto fica para os mercados de energia e o consumo.":
+        "Fixed allocation: {p} of battery power reserved for ancillary services; the rest is left for energy markets and site load.",
+    "Afetação automática: o otimizador decide a repartição em cada quarto de hora.":
+        "Automatic allocation: the optimiser decides the split every quarter-hour.",
+    "Percentagem da potência da bateria (MW·h) no 1.º ano. Sobre a potência programada: {p}.":
+        "Share of battery power (MW·h) in year 1. Over scheduled power: {p}.",
+    "No 1.º ano, {ss} da potência da bateria fica em serviços de sistema e {md} em mercados de energia "
+    "(diário e intradiário), ou seja {ssp} e {mdp} da potência programada. "
+    "A bateria fica sem programação {idle} do tempo.":
+        "In year 1, {ss} of battery power goes to ancillary services and {md} to energy markets (day-ahead and "
+        "intraday), i.e. {ssp} and {mdp} of scheduled power. The battery is unscheduled {idle} of the time.",
+    "Destino da produção PV": "Where PV output goes", "Destino": "Destination",
+    "Afetação imposta: {p} da produção PV para carregar a bateria.": "Fixed allocation: {p} of PV output to charge the battery.",
+    "Carga da bateria": "Battery charging", "Rede - preço fixo (PPA)": "Grid - fixed price (PPA)",
+    "Rede - mercado": "Grid - market", "Cortado (curtailment)": "Curtailed", "% da produção PV": "% of PV output",
+    "Produção PV disponível no 1.º ano repartida pelo destino da energia.": "Available PV output in year 1 split by destination.",
+})

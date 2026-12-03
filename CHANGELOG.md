@@ -3,6 +3,9 @@
 Cada versão publicada em Produção tem um número (maior.menor.correção), a data e a descrição das alterações.
 As alterações são primeiro publicadas e testadas no ambiente de Qualidade.
 
+## 0.13.8 (2026-12-03)
+- Biblioteca de projetos: depois de "Guardar projeto na biblioteca" ou "Gravar como...", o projeto aparece logo na lista "Projetos da biblioteca a abrir", sem ter de atualizar a página. A página volta a ler a lista depois de gravar, e os projetos gravados ou apagados há pouco entram logo na lista, mesmo quando o GitHub ainda devolve a lista antiga (pode demorar até cerca de 1 minuto).
+
 ## 0.13.7 (2026-12-03)
 - PV em serviços de sistema: novo campo "Participação do PV em serviços de sistema" (separador Mercados), com "Não participa" (por omissão, como até aqui), "Automática (otimizada)" ou "Imposta" com a % da produção PV oferecida em serviços de sistema. Substitui o campo da 0.13.6 "% da produção PV para carregar a bateria".
 - O PV oferece reserva a descer (aFRR e mFRR): quando ativada, reduz a produção. Recebe a banda aFRR, paga a energia ativada a descer e perde a venda dessa energia (PPA ou mercado); tudo aparece em linhas próprias do value stack. O PV não oferece reserva a subir, porque teria de produzir abaixo do possível.

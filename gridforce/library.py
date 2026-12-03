@@ -16,6 +16,7 @@ import base64
 import json
 import os
 import re
+import time
 from pathlib import Path
 
 import requests
@@ -72,18 +73,43 @@ def days_to_expiry() -> int | None:
     return (d - dt.date.today()).days
 
 
+# O GitHub pode devolver a lista da pasta com até ~1 minuto de atraso depois de gravar ou apagar.
+# Guardamos aqui as alterações recentes para a lista aparecer logo certa.
+_RECENT_TTL = 300  # segundos
+_recent_saved: dict[tuple[str, str], float] = {}
+_recent_deleted: dict[tuple[str, str], float] = {}
+
+
+def _mark(store: dict, other: dict, fname: str) -> None:
+    key = (FOLDER, fname)
+    store[key] = time.time()
+    other.pop(key, None)
+
+
+def _recent(store: dict) -> set[str]:
+    now = time.time()
+    for k in [k for k, t in store.items() if now - t > _RECENT_TTL]:
+        store.pop(k, None)
+    return {f for (folder, f) in store if folder == FOLDER}
+
+
 def list_projects() -> list[str]:
-    """Nomes dos ficheiros na biblioteca, ordenados."""
+    """Nomes dos ficheiros na biblioteca, ordenados (inclui logo os gravados há pouco)."""
     token, repo = _cfg()
     if not token:
         return sorted(p.name for p in LOCAL.glob("*.json")) if LOCAL.exists() else []
-    r = requests.get(f"{API}/repos/{repo}/contents/{FOLDER}", headers=_headers(token), timeout=30)
+    h = dict(_headers(token), **{"Cache-Control": "no-cache"})
+    r = requests.get(f"{API}/repos/{repo}/contents/{FOLDER}", headers=h,
+                     params={"_": int(time.time())}, timeout=30)
     global TOKEN_EXPIRY
     TOKEN_EXPIRY = r.headers.get("github-authentication-token-expiration") or TOKEN_EXPIRY
     if r.status_code == 404:
-        return []
-    r.raise_for_status()
-    return sorted(x["name"] for x in r.json() if x["name"].endswith(".json"))
+        names = set()
+    else:
+        r.raise_for_status()
+        names = {x["name"] for x in r.json() if x["name"].endswith(".json")}
+    names = (names | _recent(_recent_saved)) - _recent(_recent_deleted)
+    return sorted(names)
 
 
 def load_project(fname: str) -> dict:
@@ -112,6 +138,7 @@ def save_project(d: dict, fname: str | None = None, author: str = "GridForce") -
         payload["sha"] = cur.json()["sha"]
     r = requests.put(url, headers=h, json=payload, timeout=30)
     r.raise_for_status()
+    _mark(_recent_saved, _recent_deleted, fname)
     return fname
 
 
@@ -128,3 +155,4 @@ def delete_project(fname: str, author: str = "GridForce") -> None:
     r = requests.delete(url, headers=h, json={"message": f"{author}: apagar {fname}", "sha": cur.json()["sha"]},
                         timeout=30)
     r.raise_for_status()
+    _mark(_recent_deleted, _recent_saved, fname)

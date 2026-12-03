@@ -846,9 +846,13 @@ with c_save:
     if st.button(T("Guardar projeto na biblioteca")):
         try:
             fn = lib.save_project(_current_project())
-            st.success(T("Guardado como {fn}. Se já existia com este nome, foi substituído.").format(fn=fn[:-5].replace('_', ' ')))
+            st.session_state["save_msg"] = fn
+            st.rerun()  # a lista da biblioteca (mais acima na página) passa logo a mostrar o projeto
         except Exception as e:  # noqa: BLE001
             st.error(T("Não foi possível guardar: {e}").format(e=e))
+    _fn_saved = st.session_state.pop("save_msg", None)
+    if _fn_saved:
+        st.success(T("Guardado como {fn}. Se já existia com este nome, foi substituído.").format(fn=_fn_saved[:-5].replace('_', ' ')))
     with st.popover(T("Gravar como...")):
         st.caption(T("Grava uma cópia com outro nome (nova versão ou projeto novo). O projeto original fica como estava."))
         _base = (name or "").strip() or T("Projeto")

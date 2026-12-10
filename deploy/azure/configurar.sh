@@ -59,7 +59,9 @@ ok "Serviço App Service ativo na subscrição"
 # (o Azure pode colocá-lo noutro centro) e depois France Central e North Europe.
 RG=""; LOC=""
 existe_plano() { az appservice plan show -g "$1" -n "$PLANO" -o none 2>/dev/null; }
-for cand in "gridforce-rg:spaincentral" "gridforce-es-rg:spaincentral" "gridforce-fr-rg:francecentral" "gridforce-ne-rg:northeurope"; do
+CANDS="gridforce-rg:spaincentral gridforce-es-rg:spaincentral gridforce-fr-rg:francecentral gridforce-ne-rg:northeurope"
+[ -n "${REGIAO:-}" ] && CANDS="gridforce-rg:${REGIAO}"
+for cand in $CANDS; do
   IFS=: read -r CRG CLOC <<< "$cand"
   if az group show -n "$CRG" -o none 2>/dev/null && existe_plano "$CRG"; then
     RG="$CRG"; LOC="$CLOC"; az appservice plan update -g "$RG" -n "$PLANO" --sku "$SKU" -o none; break

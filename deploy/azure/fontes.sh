@@ -15,7 +15,7 @@ declare -A URLS=(
 )
 echo "Teste a partir de $APP (pode demorar 1 a 2 minutos):"
 for k in "OMIE dia" "OMIE ano" "ENTSO-E" "PVGIS" "GitHub"; do
-  CMD="curl -s -o /dev/null -m 60 -A Mozilla/5.0 -w '%{http_code} em %{time_total}s' '${URLS[$k]}'"
+  CMD="curl -s -o /dev/null -m 60 -A Mozilla/5.0 -w HTTP_%{http_code}_em_%{time_total}s ${URLS[$k]}"
   R=$(curl -s -m 90 -X POST "https://${APP}.scm.azurewebsites.net/api/command" \
        -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
        -d "$(printf '{"command":"%s","dir":"/home"}' "${CMD//\"/\\\"}")")

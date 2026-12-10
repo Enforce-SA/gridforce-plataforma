@@ -125,12 +125,23 @@ for def in "${APPS[@]}"; do
   if [ -n "$APPID" ]; then
     az ad sp show --id "$APPID" -o none 2>/dev/null || az ad sp create --id "$APPID" -o none
     SEGREDO=$(az ad app credential reset --id "$APPID" --display-name "easyauth" --years 2 --append --query password -o tsv)
-    if [ -n "$SEGREDO" ] && az webapp auth update -g "$RG" -n "$APP" --enabled true \
-         --action LoginWithAzureActiveDirectory \
-         --aad-client-id "$APPID" --aad-client-secret "$SEGREDO" \
-         --aad-token-issuer-url "https://sts.windows.net/${TENANT}/" \
-         --aad-allowed-token-audiences "${APPID},${URL}" -o none; then
-      AUTH_OK=1
+    if [ -n "$SEGREDO" ]; then
+      az webapp config appsettings set -g "$RG" -n "$APP" -o none \
+        --settings MICROSOFT_PROVIDER_AUTHENTICATION_SECRET="$SEGREDO"
+      cat > /tmp/gf_auth.json <<EOF2
+{"properties":{
+  "platform":{"enabled":true,"runtimeVersion":"~1"},
+  "globalValidation":{"requireAuthentication":true,"unauthenticatedClientAction":"RedirectToLoginPage","redirectToProvider":"azureactivedirectory"},
+  "identityProviders":{"azureActiveDirectory":{"enabled":true,
+    "registration":{"openIdIssuer":"https://sts.windows.net/${TENANT}/v2.0","clientId":"${APPID}","clientSecretSettingName":"MICROSOFT_PROVIDER_AUTHENTICATION_SECRET"},
+    "validation":{"allowedAudiences":["api://${APPID}","${APPID}"]}}},
+  "login":{"tokenStore":{"enabled":true}},
+  "httpSettings":{"requireHttps":true}}}
+EOF2
+      az rest --method put -o none --body @/tmp/gf_auth.json \
+        --url "https://management.azure.com/subscriptions/${SUB_ID}/resourceGroups/${RG}/providers/Microsoft.Web/sites/${APP}/config/authsettingsV2?api-version=2022-03-01" \
+        && AUTH_OK=1
+      rm -f /tmp/gf_auth.json
     fi
   fi
   if [ "$AUTH_OK" = 1 ]; then

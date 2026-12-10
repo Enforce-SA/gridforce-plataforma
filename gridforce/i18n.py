@@ -277,7 +277,7 @@ EN = {
     "Correr simulação": "Run simulation", "Guardar projeto na biblioteca": "Save project to library",
     "Guardado como {fn}. Se já existia com este nome, foi substituído.": "Saved as {fn}. If it already existed with this name, it was replaced.",
     "Descarregar projeto (.json)": "Download project (.json)",
-    "A preparar dados de mercado e PV...": "Preparing market and PV data...", "A simulação falhou: {e}": "The simulation failed: {e}",
+    "A preparar dados de mercado e PV...": "Preparing market and PV data...", "Aviso: {a}": "Warning: {a}", "A simulação falhou: {e}": "The simulation failed: {e}",
     # resultados
     "Carteira de projetos": "Project portfolio", "Projeto": "Project", "Capex total": "Total capex",
     "VAL total (NPV)": "Total NPV", "Ganho total 1.º ano": "Total year-1 gain",

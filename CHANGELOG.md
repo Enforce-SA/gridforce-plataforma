@@ -3,6 +3,10 @@
 Cada versão publicada em Produção tem um número (maior.menor.correção), a data e a descrição das alterações.
 As alterações são primeiro publicadas e testadas no ambiente de Qualidade.
 
+## 0.13.9 (2026-12-10)
+- Preços aFRR e mFRR (ENTSO-E): quando a ENTSO-E está em baixo ou muito lenta, a simulação já não fica parada em "A preparar dados de mercado e PV...". Cada pedido espera no máximo 60 segundos (3 tentativas) e, ao primeiro sinal de falha, deixa de insistir nas restantes semanas. Nesse caso usa os últimos preços guardados (alinhados por semana, mesmo dia da semana e hora) e mostra um aviso, que também fica na auditoria da execução. Sem preços guardados, a simulação pára com uma mensagem clara.
+- Alojamento no Azure: os dados descarregados (OMIE, PVGIS, ENTSO-E) podem ficar numa pasta persistente (variável GRIDFORCE_CACHE), para não se perderem quando a aplicação reinicia.
+
 ## 0.13.8 (2026-12-03)
 - Biblioteca de projetos: depois de "Guardar projeto na biblioteca" ou "Gravar como...", o projeto aparece logo na lista "Projetos da biblioteca a abrir", sem ter de atualizar a página. A página volta a ler a lista depois de gravar, e os projetos gravados ou apagados há pouco entram logo na lista, mesmo quando o GitHub ainda devolve a lista antiga (pode demorar até cerca de 1 minuto).
 

@@ -8,6 +8,8 @@ from __future__ import annotations
 
 import datetime as dt
 from dataclasses import asdict, dataclass, field, replace
+import os
+import shutil
 from pathlib import Path
 
 import numpy as np
@@ -22,7 +24,18 @@ DT_H = 0.25  # h, passo da simulação
 from .finance import financing, annual_energy, annual_streams, investment_case
 from .tariffs import TAR_2026, contracted_power_cost, import_adder_eur_mwh
 
-CACHE = Path(__file__).resolve().parent.parent / "cache"
+_BUNDLED_CACHE = Path(__file__).resolve().parent.parent / "cache"
+# No Azure, GRIDFORCE_CACHE aponta para uma pasta persistente (/home/...), para os dados descarregados
+# não se perderem a cada reinício; os ficheiros que vêm com a aplicação são copiados para lá.
+CACHE = Path(os.environ.get("GRIDFORCE_CACHE") or _BUNDLED_CACHE)
+if CACHE != _BUNDLED_CACHE:
+    try:
+        CACHE.mkdir(parents=True, exist_ok=True)
+        for _f in _BUNDLED_CACHE.glob("*.csv"):
+            if not (CACHE / _f.name).exists():
+                shutil.copy2(_f, CACHE / _f.name)
+    except OSError:
+        CACHE = _BUNDLED_CACHE
 from .version import VERSION as _V, DATE as _D
 ENGINE_VERSION = f"GridForce {_V} ({_D})"
 
@@ -183,6 +196,8 @@ def _inputs(cfg: ProjectConfig):
         if df_ is None or anc_idx is idx:
             return df_
         return pd.DataFrame({c: np.resize(df_[c].values, len(idx)) for c in df_.columns}, index=idx)
+    from .data import entsoe as _entsoe
+    _entsoe.LAST_NOTES.clear()
     afrr = None
     if cfg.afrr:
         from .data.entsoe import afrr_prices
@@ -668,6 +683,9 @@ def _audit(cfg, idx, mkt, results) -> dict:
         "Tarifas de acesso": f"ERSE TAR 2026, nível {cfg.voltage_level}" if cfg.voltage_level else "sem tarifas",
         "Previsão": "perfeita (limite superior económico), janelas de 7 dias",
     }
+    from .data import entsoe as _entsoe
+    if _entsoe.LAST_NOTES:
+        out["Aviso dados"] = " ".join(dict.fromkeys(_entsoe.LAST_NOTES))
     for r in results:
         d = r.dispatch_y1
         bal = (d.pv + d.imp + d.dis - d.exp - d.xpv - d.ch - d.load).abs().max()

@@ -13,16 +13,26 @@ from __future__ import annotations
 import datetime as dt
 import io
 import os
+import threading
 import time
 import zipfile
 from concurrent.futures import ThreadPoolExecutor
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 import requests
 
 API = "https://web-api.tp.entsoe.eu/api"
+TIMEOUT = 60      # segundos por pedido
+RETRIES = 3       # tentativas por pedido
+_down = threading.Event()
+LAST_NOTES: list[str] = []   # avisos da última leitura (ex.: cópia guardada usada por a ENTSO-E estar em baixo)
+
+
+class EntsoeUnavailable(RuntimeError):
+    """A ENTSO-E não respondeu (em baixo ou muito lenta)."""
 PT = "10YPT-REN------W"
 
 
@@ -37,16 +47,22 @@ def _get(params: dict) -> list[str]:
             token = None
     if token:
         params = {**params, "securityToken": token}
-    for attempt in range(4):  # o servidor da ENTSO-E falha com frequência (599, 503, tempo esgotado)
+    if _down.is_set():  # já se viu que a ENTSO-E está em baixo: não insistir em cada semana
+        raise EntsoeUnavailable("ENTSO-E indisponível")
+    for attempt in range(RETRIES):  # o servidor da ENTSO-E falha com frequência (599, 503, tempo esgotado)
         try:
-            r = requests.get(API, params=params, timeout=180)
-        except (requests.ConnectionError, requests.Timeout):
-            if attempt == 3:
-                raise
+            r = requests.get(API, params=params, timeout=TIMEOUT)
+        except (requests.ConnectionError, requests.Timeout) as e:
+            if attempt == RETRIES - 1:
+                _down.set()
+                raise EntsoeUnavailable(f"ENTSO-E sem resposta: {e.__class__.__name__}") from e
             time.sleep(5 * (attempt + 1))
             continue
-        if r.status_code < 500 or attempt == 3:
+        if r.status_code < 500:
             break
+        if attempt == RETRIES - 1:
+            _down.set()
+            raise EntsoeUnavailable(f"ENTSO-E respondeu {r.status_code}")
         time.sleep(5 * (attempt + 1))
     if r.status_code == 401:
         raise PermissionError("ENTSO-E: falta a chave (ENTSOE_TOKEN) ou é inválida")
@@ -124,6 +140,29 @@ def _to_15min(df: pd.DataFrame, index: pd.DatetimeIndex) -> dict[str, pd.Series]
     return out
 
 
+def _fallback(kind: str, index: pd.DatetimeIndex, cache_dir: Path | str | None) -> pd.DataFrame | None:
+    """Com a ENTSO-E em baixo, usa a cópia guardada mais recente do mesmo tipo, deslocada por semanas
+    inteiras (mantém dia da semana e hora) para cobrir o período pedido."""
+    if not cache_dir:
+        return None
+    files = sorted(Path(cache_dir).glob(f"entsoe_{kind}_*.csv"), key=lambda f: f.stem.split("_")[-1])
+    if not files:
+        return None
+    f = files[-1]
+    old = pd.read_csv(f, index_col=0)
+    old.index = pd.to_datetime(old.index, utc=True)
+    old = old[~old.index.duplicated()].sort_index()
+    t = index.tz_convert("UTC")
+    week = pd.Timedelta(days=7)
+    n_weeks = max(int((old.index[-1] - old.index[0]) / week), 1)
+    w = np.floor((t - old.index[0]) / week).astype(int)
+    shifted = t - pd.to_timedelta((w - np.mod(w, n_weeks)) * 7, unit="D")
+    df = old.reindex(shifted, method="nearest").set_axis(index)
+    LAST_NOTES.append(f"A ENTSO-E não respondeu; usados os preços {kind} guardados de "
+                      f"{old.index[0]:%Y-%m-%d} a {old.index[-1]:%Y-%m-%d}, alinhados por semana.")
+    return df
+
+
 def afrr_prices(index: pd.DatetimeIndex, cache_dir: Path | str | None = None) -> pd.DataFrame:
     """Devolve colunas up_cap, dn_cap (EUR/MW/h) e up_act, dn_act (EUR/MWh) no índice dado."""
     start, end = index[0].tz_convert("UTC"), index[-1].tz_convert("UTC") + pd.Timedelta("15min")
@@ -137,9 +176,18 @@ def afrr_prices(index: pd.DatetimeIndex, cache_dir: Path | str | None = None) ->
     act_p = {**base, "documentType": "A84", "processType": "A16", "businessType": "A96"}
     # a API é lenta (dezenas de segundos por semana): pedimos por semana e em paralelo
     chunks = list(_weeks(start, end))
-    with ThreadPoolExecutor(max_workers=8) as ex:
-        caps = list(ex.map(lambda w: _parse_all(_get_split(cap_p, *w)), chunks))
-        acts = list(ex.map(lambda w: _parse_all(_get_split(act_p, *w)), chunks))
+    _down.clear()
+    try:
+        _get_split(cap_p, *chunks[0])  # teste rápido antes de pedir o ano inteiro
+        with ThreadPoolExecutor(max_workers=8) as ex:
+            caps = list(ex.map(lambda w: _parse_all(_get_split(cap_p, *w)), chunks))
+            acts = list(ex.map(lambda w: _parse_all(_get_split(act_p, *w)), chunks))
+    except (EntsoeUnavailable, requests.RequestException):
+        fb = _fallback("afrr", index, cache_dir)
+        if fb is None:
+            raise EntsoeUnavailable("A ENTSO-E não respondeu e não há preços aFRR guardados. Tente mais tarde "
+                                    "ou desligue o aFRR.")
+        return fb
     cap = _to_15min(pd.concat(caps), index)
     act = _to_15min(pd.concat(acts), index)
     df = pd.DataFrame({"up_cap": cap["up"], "dn_cap": cap["down"], "up_act": act["up"], "dn_act": act["down"]}, index=index)
@@ -163,8 +211,17 @@ def mfrr_prices(index: pd.DatetimeIndex, cache_dir: Path | str | None = None) ->
         except requests.HTTPError:
             return pd.DataFrame(columns=["start", "step", "direction", "price"])
     chunks = list(_weeks(start, end))
-    with ThreadPoolExecutor(max_workers=8) as ex:
-        acts = list(ex.map(lambda a: one(*a), [(w, pt) for w in chunks for pt in ("A60", "A61")]))
+    _down.clear()
+    try:
+        one(chunks[0], "A60")  # teste rápido
+        with ThreadPoolExecutor(max_workers=8) as ex:
+            acts = list(ex.map(lambda a: one(*a), [(w, pt) for w in chunks for pt in ("A60", "A61")]))
+    except (EntsoeUnavailable, requests.RequestException):
+        fb = _fallback("mfrr", index, cache_dir)
+        if fb is None:
+            raise EntsoeUnavailable("A ENTSO-E não respondeu e não há preços mFRR guardados. Tente mais tarde "
+                                    "ou desligue o mFRR.")
+        return fb
     act = _to_15min(pd.concat(acts) if acts else pd.DataFrame(columns=["start", "step", "direction", "price"]), index)
     df = pd.DataFrame({"up_act": act["up"], "dn_act": act["down"]}, index=index)
     if cache is not None:

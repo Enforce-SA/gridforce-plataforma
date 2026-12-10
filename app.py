@@ -954,6 +954,9 @@ if run:
     try:
         st.session_state["result"] = run_project(cfg, progress=lambda f, t: bar.progress(f, TP(t)))
         bar.progress(1.0, T("Concluído"))
+        _aviso = (st.session_state["result"].audit or {}).get("Aviso dados")
+        if _aviso:
+            st.warning(T("Aviso: {a}").format(a=_aviso))
     except Exception as e:  # noqa: BLE001
         bar.empty()
         st.error(T("A simulação falhou: {e}").format(e=e))

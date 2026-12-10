@@ -27,6 +27,11 @@ for APP in gridforce-qua gridforce-prd; do
     --settings MICROSOFT_PROVIDER_AUTHENTICATION_SECRET="$SEGREDO" && ok "Segredo do login gravado"
   unset SEGREDO
 
+  # Limpar a configuração antiga (v1), que impede a passagem a v2
+  az rest --method put \
+    --url "https://management.azure.com/subscriptions/${SUB_ID}/resourceGroups/${RG}/providers/Microsoft.Web/sites/${APP}/config/authsettings?api-version=2022-03-01" \
+    --body '{"properties":{"enabled":false}}' -o none && ok "Login antigo removido"
+
   # Configuração Easy Auth v2
   cat > /tmp/gf_auth.json <<EOF
 {

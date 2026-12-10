@@ -27,10 +27,17 @@ for APP in gridforce-qua gridforce-prd; do
     --settings MICROSOFT_PROVIDER_AUTHENTICATION_SECRET="$SEGREDO" && ok "Segredo do login gravado"
   unset SEGREDO
 
-  # Limpar a configuração antiga (v1), que impede a passagem a v2
-  az rest --method put \
-    --url "https://management.azure.com/subscriptions/${SUB_ID}/resourceGroups/${RG}/providers/Microsoft.Web/sites/${APP}/config/authsettings?api-version=2022-03-01" \
-    --body '{"properties":{"enabled":false}}' -o none && ok "Login antigo removido"
+  # Limpar a configuração antiga (v1): o segredo passa para a definição da app e é apagado da v1
+  V1="https://management.azure.com/subscriptions/${SUB_ID}/resourceGroups/${RG}/providers/Microsoft.Web/sites/${APP}/config/authsettings"
+  az rest --method put --url "${V1}?api-version=2022-03-01" -o none --body \
+    '{"properties":{"enabled":false,"clientSecret":"","clientSecretSettingName":"MICROSOFT_PROVIDER_AUTHENTICATION_SECRET","clientSecretCertificateThumbprint":""}}'
+  RESTO=$(az rest --method post --url "${V1}/list?api-version=2022-03-01" --query "length(properties.clientSecret || '')" -o tsv 2>/dev/null)
+  if [ "${RESTO:-0}" = "0" ]; then ok "Login antigo removido"; else
+    az rest --method put --url "${V1}?api-version=2022-03-01" -o none --body \
+      '{"properties":{"enabled":false,"clientSecret":null,"clientSecretSettingName":"MICROSOFT_PROVIDER_AUTHENTICATION_SECRET"}}'
+    RESTO=$(az rest --method post --url "${V1}/list?api-version=2022-03-01" --query "length(properties.clientSecret || '')" -o tsv 2>/dev/null)
+    [ "${RESTO:-0}" = "0" ] && ok "Login antigo removido" || erro "O segredo antigo continua gravado"
+  fi
 
   # Configuração Easy Auth v2
   cat > /tmp/gf_auth.json <<EOF

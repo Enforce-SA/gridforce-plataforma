@@ -89,13 +89,13 @@ for def in "${APPS[@]}"; do
   info "Aplicação $APP (imagem :$TAG)"
   if ! az webapp show -g "$RG" -n "$APP" -o none 2>/dev/null; then
     if ! az webapp create -g "$RG" -p "$PLANO" -n "$APP" \
-         --container-image-name "${IMAGEM}:${TAG}" --container-registry-url "https://ghcr.io" -o none; then
+         --container-image-name "${IMAGEM}:${TAG}" -o none; then
       erro "Não consegui criar $APP (o nome pode já estar ocupado no Azure). Envie esta mensagem ao Claude."
       FALHAS=1; continue
     fi
   else
     az webapp config container set -g "$RG" -n "$APP" \
-      --container-image-name "${IMAGEM}:${TAG}" --container-registry-url "https://ghcr.io" -o none
+      --container-image-name "${IMAGEM}:${TAG}" -o none
   fi
   # Fica parada até o login Microsoft estar ativo
   az webapp stop -g "$RG" -n "$APP" -o none

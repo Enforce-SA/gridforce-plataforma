@@ -11,6 +11,11 @@ for def in "gridforce-prd:AZURE_WEBHOOK_PRODUCAO" "gridforce-qua:AZURE_WEBHOOK_Q
   az rest --method put -o none \
     --url "https://management.azure.com/subscriptions/${SUB_ID}/resourceGroups/${RG}/providers/Microsoft.Web/sites/${APP}/basicPublishingCredentialsPolicies/scm?api-version=2022-03-01" \
     --body '{"properties":{"allow":true}}'
+  if [ "${RENOVAR:-0}" = 1 ]; then  # gera uma senha de publicação nova (a antiga deixa de funcionar)
+    az rest --method post -o none \
+      --url "https://management.azure.com/subscriptions/${SUB_ID}/resourceGroups/${RG}/providers/Microsoft.Web/sites/${APP}/newpassword?api-version=2022-03-01" \
+      && echo -e "\e[32m✔ $APP: senha antiga anulada\e[0m"
+  fi
   URL=$(az webapp deployment container config -g "$RG" -n "$APP" --enable-cd true --query CI_CD_URL -o tsv)
   echo
   echo -e "\e[32m✔ $APP: atualizações automáticas ligadas\e[0m"

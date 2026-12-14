@@ -12,6 +12,7 @@ on:
 permissions:
   contents: read
   packages: write
+  id-token: write
 
 jobs:
   build:
@@ -34,11 +35,15 @@ jobs:
           tags: |
             ghcr.io/enforce-sa/gridforce:${{ steps.tag.outputs.tag }}
             ghcr.io/enforce-sa/gridforce:${{ steps.tag.outputs.tag }}-${{ github.sha }}
-      - name: Avisar o Azure (atualização automática)
-        env:
-          WEBHOOK_PRODUCAO: ${{ secrets.AZURE_WEBHOOK_PRODUCAO }}
-          WEBHOOK_QUALIDADE: ${{ secrets.AZURE_WEBHOOK_QUALIDADE }}
+      # Atualização automática no Azure: o GitHub entra com uma identidade federada (sem senhas)
+      # que só pode reiniciar as apps do grupo gridforce-rg; ao reiniciar, a app vai buscar a imagem nova.
+      - uses: azure/login@v2
+        with:
+          client-id: 52cf9901-717f-44f7-a7d0-2e3ad44e500e
+          tenant-id: 87fd78de-c023-4b68-953b-af5b5dd88908
+          subscription-id: dab65ca7-08ac-4b63-b733-621a4e29bcf0
+      - name: Atualizar a app no Azure
         run: |
-          if [ "${{ steps.tag.outputs.tag }}" = "producao" ]; then URL="$WEBHOOK_PRODUCAO"; else URL="$WEBHOOK_QUALIDADE"; fi
-          if [ -z "$URL" ]; then echo "Sem webhook do Azure configurado; nada a fazer."; exit 0; fi
-          curl -fsS -X POST "$URL" -o /dev/null && echo "Azure avisado: a app vai buscar a imagem nova."
+          if [ "${{ steps.tag.outputs.tag }}" = "producao" ]; then APP=gridforce-prd; else APP=gridforce-qua; fi
+          az webapp restart -g gridforce-rg -n "$APP"
+          echo "Azure: $APP reiniciada com a imagem nova."

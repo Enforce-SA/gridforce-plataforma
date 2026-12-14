@@ -576,6 +576,39 @@ def pv_split(df: pd.DataFrame, cfg: ProjectConfig) -> pd.DataFrame | None:
     return out[out["MWh no 1.º ano"] > 1e-3]
 
 
+def curtail_info(df: pd.DataFrame) -> dict | None:
+    """Corte de PV no 1.º ano: horas com corte e parte cortada em horas de preço de venda negativo."""
+    if df is None or "pv_avail" not in df:
+        return None
+    cut = np.maximum(df["pv_avail"].values.astype(float) - df["pv"].values.astype(float), 0.0)
+    m = cut > 1e-3
+    if not m.any():
+        return None
+    price = (df["pv_lost_price"] if "pv_lost_price" in df else df["sell"]).values.astype(float)
+    neg = m & (price < 0)
+    return {"mwh": float(cut.sum() * DT_H / 1000), "hours": float(m.sum() * DT_H),
+            "neg_share": float(cut[neg].sum() / cut.sum()), "neg_hours": float(neg.sum() * DT_H)}
+
+
+CURTAIL_NEG = ("O PV é cortado em {h} horas do 1.º ano ({mwh} MWh), todas com preço de venda negativo no mercado "
+               "diário (já descontada a comissão de venda). Injetar nessas horas custaria dinheiro, por isso o otimizador "
+               "corta a injeção. Nas restantes horas o excedente é vendido no mercado (linha \"Rede - mercado\") ou "
+               "carrega a bateria.")
+CURTAIL_MIX = ("O PV é cortado em {h} horas do 1.º ano ({mwh} MWh); {p} dessa energia é cortada em horas com preço de "
+               "venda negativo. O resto deve-se ao limite de injeção na rede ou à reserva a descer do PV.")
+
+
+def curtail_caption(df: pd.DataFrame, tr=lambda x: x) -> str | None:
+    """Explicação do corte de PV para a aplicação e o relatório (tr = função de tradução)."""
+    ci = curtail_info(df)
+    if ci is None:
+        return None
+    h, mwh = f"{ci['hours']:,.0f}".replace(",", " "), f"{ci['mwh']:,.0f}".replace(",", " ")
+    if ci["neg_share"] >= 0.99:
+        return tr(CURTAIL_NEG).format(h=h, mwh=mwh)
+    return tr(CURTAIL_MIX).format(h=h, mwh=mwh, p=f"{ci['neg_share'] * 100:.0f}%")
+
+
 def pv_ss_split(df: pd.DataFrame, cfg: ProjectConfig) -> pd.DataFrame | None:
     """Participação do PV em serviços de sistema no 1.º ano: potência PV (MW·h) oferecida como banda a
     descer em aFRR e mFRR, só nos mercados de energia (ou PPA) e cortada, em % da produção disponível."""

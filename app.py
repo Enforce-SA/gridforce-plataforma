@@ -35,6 +35,7 @@ from gridforce.data.load import PV_UNIT_DEFAULT, PV_UNITS, load_template_xlsx, n
 from gridforce.presets import PV_SOURCES, CAPEX_MODES, capex_mode, config_from_dict, portfolio_excel, portfolio_table, scenario_comparison
 from gridforce.project import compare as compare_variants
 from gridforce.project import bess_market_alloc, bess_market_groups, bess_market_split, pv_split, pv_ss_split
+from gridforce.project import curtail_caption
 from gridforce.report import MARKET_COLORS
 from gridforce import sensitivity as sens
 from gridforce import spread as spr
@@ -1443,6 +1444,9 @@ with tab_res:
                     st.dataframe(TD(pvs.rename(index=T)), width="stretch",
                                  column_config={T("MWh no 1.º ano"): st.column_config.NumberColumn(format="%.0f"),
                                                 T("% da produção PV"): st.column_config.NumberColumn(format="%.1f%%")})
+                    _cc = curtail_caption(rp.dispatch_y1, T)
+                    if _cc:
+                        st.caption(_cc)
             pss = pv_ss_split(rp.dispatch_y1, res.config) if res.config.pv_ss is not None else None
             with c2:
                 st.markdown("**" + T("Participação do PV em serviços de sistema") + "**")

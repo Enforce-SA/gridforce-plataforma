@@ -343,6 +343,23 @@ def _tornado_chart(tor: pd.DataFrame):
 
 # ---------------------------------------------------------------- relatório
 
+def _pv_source_rows(cfg, num) -> list:
+    """Linhas da tabela do sistema PV que dependem da origem da produção (PVGIS ou ficheiro)."""
+    prof = getattr(cfg, "pv_kw_profile", None)
+    if prof is not None:
+        from .project import pv_reference_kwp
+        ref = pv_reference_kwp(cfg)
+        mwh = float(np.nansum(prof)) * 0.25 / 1000 * (35040 / max(len(prof), 1))
+        return [(T("Origem da produção PV"), T("Ficheiro de produção (PVsol, PVsyst...)")),
+                (T("Produção do ficheiro"), f"{num(mwh, 1)} MWh/{T('ano')} · {num(ref)} kWp"),
+                (T("Produção específica (kWh/kWp)"), num(mwh * 1000 / ref) if ref else "-")]
+    return [(T("Montagem PV"), T(cfg.pv_mounting)),
+            (T("Inclinação / azimute"), f"{num(cfg.pv_tilt)}° / {num(cfg.pv_azimuth)}°"
+             if cfg.pv_mounting == "Fixo" else
+             (f"{num(cfg.pv_tilt)}° / -" if "inclinado" in cfg.pv_mounting else "-")),
+            (T("Perdas do sistema"), f"{num(cfg.pv_loss_pct, 1)}%")]
+
+
 def to_docx(res, vname: str, buf, price_scen: dict | None = None, sens_pct: float = 0.2,
             capex_pct: float = 0.1) -> None:
     """Escreve o relatório da variante `vname` em `buf` (ficheiro ou BytesIO).
@@ -462,11 +479,7 @@ def to_docx(res, vname: str, buf, price_scen: dict | None = None, sens_pct: floa
                 if cfg.ppa_price_eur_mwh is not None else T("Mercado diário OMIE"))
         kv_table(doc, [(T("Potência de pico (kWp)"), num(v.pv_kwp)),
                        (T("Potência do inversor (kW AC)"), num(v.pv_kwp / cfg.pv_dc_ac_ratio)),
-                       (T("Montagem PV"), T(cfg.pv_mounting)),
-                       (T("Inclinação / azimute"), f"{num(cfg.pv_tilt)}° / {num(cfg.pv_azimuth)}°"
-                        if cfg.pv_mounting == "Fixo" else
-                        (f"{num(cfg.pv_tilt)}° / -" if "inclinado" in cfg.pv_mounting else "-")),
-                       (T("Perdas do sistema"), f"{num(cfg.pv_loss_pct, 1)}%"),
+                       *_pv_source_rows(cfg, num),
                        (T("Degradação anual"), pct(cfg.pv_degradation_yr, 2)),
                        (T("Venda do excedente"), sale),
                        (T("Capex PV (EUR/kWp)"), num(cfg.pv_capex_eur_kwp, 2)),
@@ -767,7 +780,10 @@ def to_docx(res, vname: str, buf, price_scen: dict | None = None, sens_pct: floa
           "limite superior. Na operação real, com previsões, ficam tipicamente abaixo."),
         T("Os preços de mercado vêm do OMIE (diário e intradiário) e da ENTSO-E (aFRR e mFRR) para o período indicado, "
           "e repetem-se nos anos seguintes com a escalada definida."),
-        T("Produção fotovoltaica estimada com dados PVGIS (Comissão Europeia) para a localização do projeto."),
+        T("Produção fotovoltaica estimada com dados PVGIS (Comissão Europeia) para a localização do projeto.")
+        if getattr(cfg, "pv_kw_profile", None) is None else
+        T("Produção fotovoltaica carregada de um ficheiro calculado noutra ferramenta (ex.: PVsol), escalada pela "
+          "potência de pico de cada variante."),
     ]:
         doc.add_paragraph(txt, style="List Bullet")
     doc.save(buf)

@@ -31,8 +31,8 @@ for _name in ["gridforce.data.pvgis", "gridforce.data.omie", "gridforce.data.ent
 from gridforce.project import ProjectConfig, Variant, run_project, to_excel
 from gridforce.report import to_docx
 from gridforce.data.pvgis import MOUNTING_DEFAULT, MOUNTINGS
-from gridforce.data.load import load_template_xlsx, normalize_load, parse_load_file
-from gridforce.presets import CAPEX_MODES, capex_mode, config_from_dict, portfolio_excel, portfolio_table, scenario_comparison
+from gridforce.data.load import PV_UNIT_DEFAULT, PV_UNITS, load_template_xlsx, normalize_load, parse_load_file, parse_pv_file
+from gridforce.presets import PV_SOURCES, CAPEX_MODES, capex_mode, config_from_dict, portfolio_excel, portfolio_table, scenario_comparison
 from gridforce.project import compare as compare_variants
 from gridforce.project import bess_market_alloc, bess_market_groups, bess_market_split, pv_split, pv_ss_split
 from gridforce.report import MARKET_COLORS
@@ -198,6 +198,32 @@ def _load_template(step_min: int, lang: str) -> bytes:
             T("5. Grave como .xlsx e carregue o ficheiro no separador 1 da GridForce (Carregar diagrama de carga). "
               "A aplicação confirma o número de intervalos, o consumo anual e a ponta, e avisa se houver valores "
               "vazios ou negativos."),
+        ],
+    }
+    return load_template_xlsx(lab, step_min)
+
+
+@st.cache_data(show_spinner=False)
+def _pv_template(step_min: int, lang: str) -> bytes:
+    """Modelo Excel da produção PV (horário ou de 15 min), em kWh por intervalo."""
+    per = T("hora") if step_min == 60 else T("quarto de hora")
+    n = 8760 if step_min == 60 else 35040
+    lab = {
+        "sheet": "PV production" if lang == "en" else "Produção PV", "sheet_help": T("Instruções"), "date": T("Data"),
+        "hour": T("Intervalo"), "value": T("Produção (kWh)"),
+        "dv_error": T("Escreva um número igual ou superior a 0 (energia produzida no intervalo, em kWh)."),
+        "total": T("Produção anual resultante (MWh):"),
+        "help_title": T("GridForce: modelo de produção PV"),
+        "help": [
+            T("1. Na folha Produção PV, preencha só a coluna amarela com a energia AC produzida pelo sistema em cada "
+              "{per} ({n} linhas, de 1 de janeiro a 31 de dezembro), tal como sai do PVsol, PVsyst ou outra "
+              "ferramenta.").format(per=per, n=f"{n:,}".replace(",", " ")),
+            T("2. Os valores são kWh por intervalo. Na GridForce pode escolher outra unidade (kW, W, Wh, MWh) ao "
+              "carregar o ficheiro."),
+            T("3. Indique na GridForce a potência de pico (kWp) do sistema simulado: a produção é escalada para o "
+              "kWp de cada variante."),
+            T("4. Também pode carregar diretamente o CSV exportado pela ferramenta: a GridForce usa a última coluna "
+              "com números e, se a primeira coluna tiver datas, coloca os valores nas datas certas."),
         ],
     }
     return load_template_xlsx(lab, step_min)
@@ -514,8 +540,69 @@ with tab_tech:
     c1, c2 = st.columns(2)
     with c1:
         st.subheader(T("PV"))
+        _src0 = P("Origem da produção PV", PV_SOURCES[0])
+        pv_src = st.radio(T("Origem da produção PV"), PV_SOURCES, format_func=T,
+                          index=PV_SOURCES.index(_src0) if _src0 in PV_SOURCES else 0,
+                          help=T("PVGIS: a GridForce calcula a produção para a localização, montagem, inclinação e "
+                                 "azimute indicados. Ficheiro: para sistemas complexos (várias orientações, "
+                                 "sombreamentos), carregue a produção horária ou de 15 min calculada no PVsol, "
+                                 "PVsyst ou outra ferramenta."))
+        PV_FILE = pv_src == PV_SOURCES[1]
+        pv_prof, pv_ref_kwp, pv_unit = None, 0.0, PV_UNIT_DEFAULT
+        if PV_FILE:
+            st.caption(T("Produção AC do sistema (depois de todas as perdas e do inversor), uma linha por hora "
+                         "(8 760) ou por quarto de hora (35 040), de 1 de janeiro a 31 de dezembro. Aceita o CSV "
+                         "exportado pela ferramenta ou o modelo Excel."))
+            _p1, _p2 = st.columns(2)
+            with _p1:
+                st.download_button(T("Modelo PV horário (8 760 h)"), _pv_template(60, _lang),
+                                   file_name=T("GridForce_modelo_producao_PV_horario") + ".xlsx",
+                                   mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                                   use_container_width=True)
+            with _p2:
+                st.download_button(T("Modelo PV quarto-horário (35 040 x 15 min)"), _pv_template(15, _lang),
+                                   file_name=T("GridForce_modelo_producao_PV_15min") + ".xlsx",
+                                   mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                                   use_container_width=True)
+            _u0 = P("Unidade do ficheiro PV", PV_UNIT_DEFAULT)
+            pv_unit = st.selectbox(T("Unidade dos valores do ficheiro"), list(PV_UNITS), format_func=T,
+                                   index=list(PV_UNITS).index(_u0) if _u0 in PV_UNITS else 0,
+                                   help=T("O PVsol e o PVsyst exportam normalmente energia por intervalo (kWh). "
+                                          "Num ficheiro horário, kWh e kW dão o mesmo; num de 15 min, kWh x 4 = kW."))
+            pv_ref_kwp = st.number_input(T("Potência PV do ficheiro (kWp)"), value=P("Potência PV do ficheiro (kWp)", 0.0),
+                                         min_value=0.0,
+                                         help=T("Potência de pico do sistema simulado no PVsol. A produção é dividida "
+                                                "por este valor e multiplicada pelo kWp de cada variante, por isso "
+                                                "pode comparar variantes com outra potência. 0 = a maior potência PV "
+                                                "das variantes."))
+            fpv = st.file_uploader(T("Excel ou CSV com a produção PV (8 760 horas ou 35 040 quartos de hora)"),
+                                   type=["xlsx", "csv"], key=f"{PRESET_ID}|pv_file")
+            if fpv is None and PRESET.get("Produção PV do ficheiro (kW)"):
+                _notes = []
+                pv_prof = normalize_load(PRESET["Produção PV do ficheiro (kW)"], _notes)
+                st.info(T("A usar a produção PV guardada no projeto ({x} MWh/ano).").format(
+                    x=f"{pv_prof.sum() * 0.25 / 1000:,.1f}"))
+                for _n in _notes:
+                    st.warning(T(_n))
+            if fpv is not None:
+                try:
+                    pv_prof, _notes, _step = parse_pv_file(fpv.name, fpv.getvalue(), pv_unit)
+                except ValueError as e:
+                    st.error(T(str(e)))
+                    st.stop()
+                for _n in _notes:
+                    st.warning(T(_n))
+                st.success(T("{n} valores de {s} min, {e} MWh/ano, máximo {p} kW").format(
+                    n=f"{(8760 * 60 // _step):,}", s=_step, e=f"{pv_prof.sum() * 0.25 / 1000:,.1f}",
+                    p=f"{pv_prof.max():,.0f}"))
+            if pv_prof is not None and pv_ref_kwp > 0:
+                _yld = pv_prof.sum() * 0.25 / pv_ref_kwp
+                st.caption(T("Produção específica: {y} kWh/kWp por ano.").format(y=f"{_yld:,.0f}"))
+                if not 700 <= _yld <= 2600:
+                    st.warning(T("A produção específica está fora do habitual em Portugal (cerca de 1 300 a 2 100 "
+                                 "kWh/kWp). Confirme a unidade dos valores e a potência de pico."))
         _mnt0 = P("Montagem PV", MOUNTING_DEFAULT)
-        mounting = st.selectbox(T("Montagem PV"), list(MOUNTINGS), format_func=T,
+        mounting = st.selectbox(T("Montagem PV"), list(MOUNTINGS), format_func=T, disabled=PV_FILE,
                                 index=list(MOUNTINGS).index(_mnt0) if _mnt0 in MOUNTINGS else 0,
                                 help=T("Fixo ou com seguidor. O perfil de produção vem do PVGIS para o tipo escolhido. "
                                        "Nos seguidores o azimute não conta; no de eixo horizontal e no de 2 eixos a "
@@ -523,10 +610,12 @@ with tab_tech:
                                        "O PVGIS não considera backtracking nem sombreamento entre filas."))
         _trk = mounting != MOUNTING_DEFAULT
         tilt = st.number_input(T("Inclinação (°)"), value=P("Inclinação (°)", 10.0),
-                               disabled=MOUNTINGS[mounting] in (1, 2))
-        az = st.number_input(T("Azimute (°, 180 = sul)"), value=P("Azimute (°, 180 = sul)", 180.0), disabled=_trk)
-        loss = st.number_input(T("Perdas do sistema (%)"), value=P("Perdas do sistema (%)", 14.0))
-        dcac = st.number_input(T("Rácio DC/AC do inversor"), value=P("Rácio DC/AC do inversor", 1.2), min_value=0.5)
+                               disabled=PV_FILE or MOUNTINGS[mounting] in (1, 2))
+        az = st.number_input(T("Azimute (°, 180 = sul)"), value=P("Azimute (°, 180 = sul)", 180.0), disabled=PV_FILE or _trk)
+        loss = st.number_input(T("Perdas do sistema (%)"), value=P("Perdas do sistema (%)", 14.0), disabled=PV_FILE)
+        dcac = st.number_input(T("Rácio DC/AC do inversor"), value=P("Rácio DC/AC do inversor", 1.2), min_value=0.5,
+                               help=T("Com produção de ficheiro, só serve para mostrar a potência AC: a produção "
+                                      "carregada já vem limitada pelo inversor.") if PV_FILE else None)
         pv_peak_slot = st.container()   # preenchido depois do separador 4 (a potência de pico vem das variantes)
         pv_deg = st.number_input(T("Degradação anual (%)"), value=P("Degradação anual (%)", 0.5)) / 100
         pv_capex = st.number_input(T("Capex PV (EUR/kWp)"), value=P("Capex PV (EUR/kWp)", 900.0), disabled=FIXED,
@@ -771,6 +860,12 @@ with pv_peak_slot:
         _cb.number_input(T("Potência AC do inversor (kW)") + _lbl, value=_kwp / dcac if dcac else 0.0, disabled=True,
                          format="%.1f", key=f"{PRESET_ID}|kwac_{_i}_{_r['Variante']}_{_kwp}_{dcac}")
     st.caption(T("A potência de pico é definida por variante, no separador 4. Potência AC = kWp / rácio DC/AC."))
+    if PV_FILE and pv_prof is not None:
+        _ref = pv_ref_kwp or max([_vnum(x) or 0.0 for x in _vv["PV (kWp)"]] or [0.0])
+        if _ref > 0:
+            st.info(T("Produção do ficheiro: {e} MWh/ano para {k} kWp ({y} kWh/kWp). Cada variante usa esta produção "
+                      "x (kWp da variante / {k} kWp).").format(e=f"{pv_prof.sum() * 0.25 / 1000:,.1f}", k=f"{_ref:,.1f}",
+                                                                y=f"{pv_prof.sum() * 0.25 / _ref:,.0f}"))
 with bess_size_slot:
     _vv = variants_df.dropna(subset=["Variante"])
     _ver = st.session_state[_VVER]
@@ -800,6 +895,7 @@ def _current_project() -> dict:
         "Nome do projeto": name, "Latitude": lat, "Longitude": lon, "Consumo do local": load_mode,
         "Consumo anual (MWh)": annual,
         "Limite de importação (kW, 0 = sem limite)": imp_lim, "Limite de injeção na rede (kW, 0 = sem limite)": exp_lim,
+        "Origem da produção PV": pv_src, "Unidade do ficheiro PV": pv_unit, "Potência PV do ficheiro (kWp)": pv_ref_kwp,
         "Montagem PV": mounting, "Inclinação (°)": tilt, "Azimute (°, 180 = sul)": az, "Perdas do sistema (%)": loss,
         "Modo do capex": capex_m, "Rácio DC/AC do inversor": dcac, "Degradação anual (%)": pv_deg * 100, "Capex PV (EUR/kWp)": pv_capex,
         "Opex PV (EUR/kWp/ano)": pv_opex, "Eficiência round-trip (%)": rte * 100, "Janela de SOC (%)": [soc_min, soc_max],
@@ -836,6 +932,8 @@ def _current_project() -> dict:
     }
     if load_kw is not None:
         d["Diagrama de carga (kW)"] = [round(float(x), 3) for x in load_kw]
+    if PV_FILE and pv_prof is not None:
+        d["Produção PV do ficheiro (kW)"] = [round(float(x), 3) for x in pv_prof]
     return {k: (round(v, 10) if isinstance(v, float) else v) for k, v in d.items()}
 
 
@@ -898,6 +996,8 @@ if run:
         _missing.append(T("Consumo anual (MWh)"))
     if load_mode == "Carregar diagrama de carga (CSV)" and load_kw is None:
         _missing.append(T("Diagrama de carga (CSV)"))
+    if PV_FILE and pv_prof is None:
+        _missing.append(T("Ficheiro de produção PV (separador 2)"))
     if sale == "Preço fixo (PPA)" and ppa is None:
         _missing.append(T("Preço fixo no 1.º ano (EUR/MWh)"))
     _vd = variants_df.dropna(subset=["Variante"])
@@ -931,7 +1031,8 @@ if run:
         ppa_price_eur_mwh=ppa if sale == "Preço fixo (PPA)" else None, ppa_escalation_eur_mwh_yr=ppa_esc,
         other_capex_eur=other_capex, licensing_capex_eur=lic_capex, emission_factor_g_kwh=emf, om_eur_yr=om, om_escalation_yr=om_esc, insurance_eur_yr=ins,
         insurance_change_yr=ins_chg,
-        pv_tilt=tilt, pv_azimuth=az, pv_mounting=mounting, pv_loss_pct=loss, pv_dc_ac_ratio=dcac, pv_degradation_yr=pv_deg,
+        pv_tilt=tilt, pv_azimuth=az, pv_mounting=mounting, pv_loss_pct=loss, pv_kw_profile=pv_prof if PV_FILE else None,
+        pv_profile_kwp=pv_ref_kwp, pv_dc_ac_ratio=dcac, pv_degradation_yr=pv_deg,
         pv_capex_eur_kwp=pv_capex if pv_capex is not None else 0.0, pv_opex_eur_kwp_yr=pv_opex,
         bess_rte=rte, bess_soc_min=soc_min / 100, bess_soc_max=soc_max / 100, bess_degradation_yr=b_deg,
         bess_wear_eur_mwh=wear, bess_max_cycles_day=max_cyc or None, bess_capex_eur_kwh=b_capex if b_capex is not None else 0.0, bess_opex_eur_kwh_yr=b_opex,

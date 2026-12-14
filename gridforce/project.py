@@ -15,7 +15,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from .data.load import normalize_load, shopping_centre
+from .data.load import map_year_profile, normalize_load, shopping_centre
 from .data.omie import day_ahead_prices
 from .data.pvgis import MOUNTINGS, map_to_index, pv_profile_per_kwp
 from .dispatch import Battery, Markets, Site, simulate_year
@@ -72,6 +72,10 @@ class ProjectConfig:
     pv_azimuth: float = 180.0
     pv_mounting: str = "Fixo"           # ver data.pvgis.MOUNTINGS
     pv_loss_pct: float = 14.0
+    # produção PV calculada noutra ferramenta (PVsol, PVsyst...): kW AC por quarto de hora a partir de 1 de janeiro,
+    # para um sistema de pv_profile_kwp; None = PVGIS. Escala-se por kWp para cada variante, sem corte pelo inversor.
+    pv_kw_profile: np.ndarray | None = None
+    pv_profile_kwp: float = 0.0               # potência de pico do sistema do ficheiro (0 = maior kWp das variantes)
     pv_dc_ac_ratio: float = 1.2
     pv_degradation_yr: float = 0.005
     pv_capex_eur_kwp: float = 900.0
@@ -176,14 +180,28 @@ class ProjectResult:
     rates: pd.DataFrame | None = None     # preços e custos aplicados em cada ano (auditoria)
 
 
+def pv_reference_kwp(cfg: ProjectConfig) -> float:
+    """kWp do sistema a que corresponde o ficheiro de produção PV (por omissão, o maior das variantes)."""
+    if cfg.pv_profile_kwp and cfg.pv_profile_kwp > 0:
+        return float(cfg.pv_profile_kwp)
+    return max([float(v.pv_kwp or 0.0) for v in cfg.variants] or [0.0])
+
+
 def _inputs(cfg: ProjectConfig):
     da = day_ahead_prices(cfg.prices_start, cfg.prices_end, cache_dir=CACHE)
     idx = da.index
-    pv1 = map_to_index(pv_profile_per_kwp(cfg.lat, cfg.lon, cfg.pv_tilt, cfg.pv_azimuth,
-                                          loss_pct=cfg.pv_loss_pct, tracking=MOUNTINGS.get(cfg.pv_mounting, 0),
-                                          cache_dir=CACHE), idx)
+    if cfg.pv_kw_profile is not None:
+        ref = pv_reference_kwp(cfg)
+        if ref <= 0:
+            raise ValueError("Falta a potência de pico (kWp) do sistema simulado no ficheiro de produção PV.")
+        pv1 = map_year_profile(normalize_load(cfg.pv_kw_profile), idx) / ref
+    else:
+        pv1 = map_to_index(pv_profile_per_kwp(cfg.lat, cfg.lon, cfg.pv_tilt, cfg.pv_azimuth,
+                                              loss_pct=cfg.pv_loss_pct, tracking=MOUNTINGS.get(cfg.pv_mounting, 0),
+                                              cache_dir=CACHE), idx)
     if cfg.load_kw is not None:
-        load = np.resize(normalize_load(cfg.load_kw), len(idx))
+        # ano tipo de 1 de janeiro a 31 de dezembro, aplicado pela data do calendário (como o PV e os preços)
+        load = map_year_profile(normalize_load(cfg.load_kw), idx)
     elif cfg.annual_load_mwh <= 0:  # parque sem consumo (só produção e armazenamento)
         load = np.zeros(len(idx))
     else:
@@ -282,7 +300,9 @@ def run_project(cfg: ProjectConfig, progress=None) -> ProjectResult:
             # à reposição, para a interpolação não esconder o "dente de serra" da capacidade
             near_eol = cyc_mode and efc_yr and soh - (cfg.bess_cal_fade_yr + cfg.bess_cycle_fade_per_efc * efc_yr) < cfg.bess_eol_pct
             if y in sim_years or aug_prev or near_eol:
-                pv = np.minimum(pv1 * v.pv_kwp * (1 - cfg.pv_degradation_yr) ** y, v.pv_kwp / cfg.pv_dc_ac_ratio)
+                pv = pv1 * v.pv_kwp * (1 - cfg.pv_degradation_yr) ** y
+                if cfg.pv_kw_profile is None:   # o ficheiro externo já vem em AC, cortado pelo inversor
+                    pv = np.minimum(pv, v.pv_kwp / cfg.pv_dc_ac_ratio)
                 bat = None
                 if v.bess_kwh > 0 and v.bess_kw > 0:
                     av = cfg.bess_availability
@@ -665,6 +685,15 @@ def compare(a: "VariantResult | None", b: "VariantResult | None", discount_rate:
     return {"table": tbl, "npv": float(disc.sum()), "irr": irr(d.values)}
 
 
+def _pv_source(cfg: ProjectConfig) -> str:
+    if cfg.pv_kw_profile is None:
+        return f"PVGIS, {cfg.pv_mounting}, perdas {cfg.pv_loss_pct:g}%"
+    ref = pv_reference_kwp(cfg)
+    mwh = float(np.nansum(cfg.pv_kw_profile)) * DT_H / 1000 * (35040 / max(len(cfg.pv_kw_profile), 1))
+    return (f"Ficheiro carregado: {mwh:,.1f} MWh/ano para {ref:,.1f} kWp "
+            f"({mwh * 1000 / ref if ref else 0:,.0f} kWh/kWp), escalado pelo kWp de cada variante")
+
+
 def _audit(cfg, idx, mkt, results) -> dict:
     """Informação para rastrear e validar a execução: versão, dados usados e verificações automáticas."""
     import hashlib
@@ -680,6 +709,7 @@ def _audit(cfg, idx, mkt, results) -> dict:
         "Hash preços intradiário": h(mkt.intraday),
         "Hash preços aFRR capacidade subir": h(mkt.afrr_up_cap),
         "Hash preços mFRR ativação subir": h(mkt.mfrr_up_act_price),
+        "Produção PV": _pv_source(cfg),
         "Tarifas de acesso": f"ERSE TAR 2026, nível {cfg.voltage_level}" if cfg.voltage_level else "sem tarifas",
         "Previsão": "perfeita (limite superior económico), janelas de 7 dias",
     }
@@ -699,6 +729,7 @@ def _audit(cfg, idx, mkt, results) -> dict:
 def to_excel(res: ProjectResult, path_or_buffer) -> None:
     cfg = asdict(res.config)
     cfg.pop("load_kw", None)
+    cfg.pop("pv_kw_profile", None)
     cfg["variants"] = ", ".join(v.name for v in res.config.variants)
     with pd.ExcelWriter(path_or_buffer) as xw:
         pd.Series(cfg, name="Valor").to_frame().to_excel(xw, sheet_name="Pressupostos")

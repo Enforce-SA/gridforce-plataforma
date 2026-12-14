@@ -172,6 +172,59 @@ EN = {
         "CSV with one power column in kW (35,040 rows of 15 min or 8,760 hourly)",
     "A usar o diagrama de carga guardado no projeto ({x} MWh/ano).": "Using the load profile saved in the project ({x} MWh/year).",
     "{n} intervalos, {e} MWh/ano, ponta {p} kW": "{n} intervals, {e} MWh/year, peak {p} kW",
+    # produção PV de ficheiro externo (PVsol, PVsyst...)
+    "Origem da produção PV": "PV production source",
+    "PVGIS (calculada pela GridForce)": "PVGIS (calculated by GridForce)",
+    "Ficheiro de produção (PVsol, PVsyst...)": "Production file (PVsol, PVsyst...)",
+    "PVGIS: a GridForce calcula a produção para a localização, montagem, inclinação e azimute indicados. Ficheiro: para sistemas complexos (várias orientações, sombreamentos), carregue a produção horária ou de 15 min calculada no PVsol, PVsyst ou outra ferramenta.":
+        "PVGIS: GridForce calculates production for the given location, mounting, tilt and azimuth. File: for complex systems (several orientations, shading), upload the hourly or 15-min production calculated in PVsol, PVsyst or another tool.",
+    "Produção AC do sistema (depois de todas as perdas e do inversor), uma linha por hora (8 760) ou por quarto de hora (35 040), de 1 de janeiro a 31 de dezembro. Aceita o CSV exportado pela ferramenta ou o modelo Excel.":
+        "AC production of the system (after all losses and the inverter), one row per hour (8,760) or per quarter-hour (35,040), from 1 January to 31 December. Accepts the CSV exported by the tool or the Excel template.",
+    "Modelo PV horário (8 760 h)": "Hourly PV template (8,760 h)",
+    "Modelo PV quarto-horário (35 040 x 15 min)": "Quarter-hourly PV template (35,040 x 15 min)",
+    "GridForce_modelo_producao_PV_horario": "GridForce_PV_production_template_hourly",
+    "GridForce_modelo_producao_PV_15min": "GridForce_PV_production_template_15min",
+    "Unidade dos valores do ficheiro": "Unit of the file values",
+    "kWh por intervalo": "kWh per interval", "kW (potência média)": "kW (average power)",
+    "Wh por intervalo": "Wh per interval", "W (potência média)": "W (average power)",
+    "MWh por intervalo": "MWh per interval",
+    "O PVsol e o PVsyst exportam normalmente energia por intervalo (kWh). Num ficheiro horário, kWh e kW dão o mesmo; num de 15 min, kWh x 4 = kW.":
+        "PVsol and PVsyst usually export energy per interval (kWh). In an hourly file kWh and kW are the same; in a 15-min file kWh x 4 = kW.",
+    "Potência PV do ficheiro (kWp)": "PV capacity of the file (kWp)",
+    "Potência de pico do sistema simulado no PVsol. A produção é dividida por este valor e multiplicada pelo kWp de cada variante, por isso pode comparar variantes com outra potência. 0 = a maior potência PV das variantes.":
+        "Peak capacity of the system simulated in PVsol. Production is divided by this value and multiplied by the kWp of each variant, so variants with other capacities can be compared. 0 = the largest PV capacity of the variants.",
+    "Excel ou CSV com a produção PV (8 760 horas ou 35 040 quartos de hora)":
+        "Excel or CSV with PV production (8,760 hours or 35,040 quarter-hours)",
+    "A usar a produção PV guardada no projeto ({x} MWh/ano).": "Using the PV production saved in the project ({x} MWh/year).",
+    "{n} valores de {s} min, {e} MWh/ano, máximo {p} kW": "{n} values of {s} min, {e} MWh/year, maximum {p} kW",
+    "Produção específica: {y} kWh/kWp por ano.": "Specific yield: {y} kWh/kWp per year.",
+    "A produção específica está fora do habitual em Portugal (cerca de 1 300 a 2 100 kWh/kWp). Confirme a unidade dos valores e a potência de pico.":
+        "The specific yield is outside the usual range in Portugal (about 1,300 to 2,100 kWh/kWp). Check the unit of the values and the peak capacity.",
+    "Com produção de ficheiro, só serve para mostrar a potência AC: a produção carregada já vem limitada pelo inversor.":
+        "With a production file this is only used to show the AC power: the uploaded production is already limited by the inverter.",
+    "Produção do ficheiro: {e} MWh/ano para {k} kWp ({y} kWh/kWp). Cada variante usa esta produção x (kWp da variante / {k} kWp).":
+        "File production: {e} MWh/year for {k} kWp ({y} kWh/kWp). Each variant uses this production x (variant kWp / {k} kWp).",
+    "Ficheiro de produção PV (separador 2)": "PV production file (tab 2)",
+    "Falta a potência de pico (kWp) do sistema simulado no ficheiro de produção PV.":
+        "The peak capacity (kWp) of the system simulated in the PV production file is missing.",
+    "Não encontrei nenhuma coluna com números no ficheiro de produção PV.": "No numeric column found in the PV production file.",
+    "Produção (kWh)": "Production (kWh)",
+    "Escreva um número igual ou superior a 0 (energia produzida no intervalo, em kWh).":
+        "Enter a number of 0 or more (energy produced in the interval, in kWh).",
+    "Produção anual resultante (MWh):": "Resulting annual production (MWh):",
+    "GridForce: modelo de produção PV": "GridForce: PV production template",
+    "1. Na folha Produção PV, preencha só a coluna amarela com a energia AC produzida pelo sistema em cada {per} ({n} linhas, de 1 de janeiro a 31 de dezembro), tal como sai do PVsol, PVsyst ou outra ferramenta.":
+        "1. In the PV production sheet, fill in only the yellow column with the AC energy produced by the system in each {per} ({n} rows, 1 January to 31 December), as exported by PVsol, PVsyst or another tool.",
+    "2. Os valores são kWh por intervalo. Na GridForce pode escolher outra unidade (kW, W, Wh, MWh) ao carregar o ficheiro.":
+        "2. Values are kWh per interval. In GridForce you can choose another unit (kW, W, Wh, MWh) when uploading the file.",
+    "3. Indique na GridForce a potência de pico (kWp) do sistema simulado: a produção é escalada para o kWp de cada variante.":
+        "3. Enter in GridForce the peak capacity (kWp) of the simulated system: production is scaled to the kWp of each variant.",
+    "4. Também pode carregar diretamente o CSV exportado pela ferramenta: a GridForce usa a última coluna com números e, se a primeira coluna tiver datas, coloca os valores nas datas certas.":
+        "4. You can also upload the CSV exported by the tool directly: GridForce uses the last numeric column and, if the first column has dates, places the values on the right dates.",
+    "Produção PV": "PV production", "Produção do ficheiro": "File production",
+    "Produção específica (kWh/kWp)": "Specific yield (kWh/kWp)",
+    "Produção fotovoltaica carregada de um ficheiro calculado noutra ferramenta (ex.: PVsol), escalada pela potência de pico de cada variante.":
+        "PV production uploaded from a file calculated in another tool (e.g. PVsol), scaled by the peak capacity of each variant.",
     "Limite de importação (kW, 0 = sem limite)": "Import limit (kW, 0 = no limit)",
     "Limite de injeção na rede (kW, 0 = sem limite)": "Export limit (kW, 0 = no limit)",
     # separador 2

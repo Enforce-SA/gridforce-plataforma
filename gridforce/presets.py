@@ -21,6 +21,16 @@ def _f(d, k, default):
         return default
 
 
+PV_SOURCES = ["PVGIS (calculada pela GridForce)", "Ficheiro de produção (PVsol, PVsyst...)"]
+
+
+def pv_profile_from_dict(d: dict):
+    """Perfil de produção PV guardado no projeto (kW, 1 ano), só se a origem escolhida for o ficheiro."""
+    if str(d.get("Origem da produção PV", "")).startswith("Ficheiro") and d.get("Produção PV do ficheiro (kW)"):
+        return d.get("Produção PV do ficheiro (kW)")
+    return None
+
+
 CAPEX_MODES = ["Calculado por EUR/kWp e EUR/kWh", "Valor fixo por variante"]
 
 
@@ -78,7 +88,8 @@ def config_from_dict(d: dict) -> ProjectConfig:
         insurance_change_yr=_f(d, "Variação anual do seguro (% do valor inicial)", 0.0) / 100,
         pv_tilt=_f(d, "Inclinação (°)", 10.0), pv_azimuth=_f(d, "Azimute (°, 180 = sul)", 180.0),
         pv_mounting=d.get("Montagem PV") if d.get("Montagem PV") in MOUNTINGS else MOUNTING_DEFAULT,
-        pv_loss_pct=_f(d, "Perdas do sistema (%)", 14.0), pv_dc_ac_ratio=_f(d, "Rácio DC/AC do inversor", 1.2),
+        pv_loss_pct=_f(d, "Perdas do sistema (%)", 14.0),
+        pv_kw_profile=pv_profile_from_dict(d), pv_profile_kwp=_f(d, "Potência PV do ficheiro (kWp)", 0.0), pv_dc_ac_ratio=_f(d, "Rácio DC/AC do inversor", 1.2),
         pv_degradation_yr=_f(d, "Degradação anual (%)", 0.5) / 100,
         pv_capex_eur_kwp=_f(d, "Capex PV (EUR/kWp)", 900.0), pv_opex_eur_kwp_yr=_f(d, "Opex PV (EUR/kWp/ano)", 0.0),
         bess_rte=_f(d, "Eficiência round-trip (%)", 88.0) / 100, bess_soc_min=soc[0] / 100, bess_soc_max=soc[1] / 100,

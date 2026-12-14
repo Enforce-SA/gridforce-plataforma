@@ -3,6 +3,13 @@
 Cada versão publicada em Produção tem um número (maior.menor.correção), a data e a descrição das alterações.
 As alterações são primeiro publicadas e testadas no ambiente de Qualidade.
 
+## 0.14.0 (2026-12-14)
+- Produção PV de ficheiro externo (sugestão do Henrique): no separador 2, novo campo "Origem da produção PV" com "PVGIS (calculada pela GridForce)", como até aqui, ou "Ficheiro de produção (PVsol, PVsyst...)". Serve para sistemas complexos (várias orientações, sombreamentos) simulados noutra ferramenta. Aceita o CSV exportado (separador ; , ou tabulação, vírgula decimal, linhas de título no topo) ou um modelo Excel que se descarrega ali mesmo, com valores horários (8 760) ou de 15 min (35 040).
+- Indica-se a unidade dos valores (kWh por intervalo por omissão, ou kW, W, Wh, MWh) e a potência de pico do sistema simulado (kWp). A produção é escalada para o kWp de cada variante e não volta a ser cortada pelo rácio DC/AC, porque já vem em AC. A aplicação mostra a produção anual e a produção específica (kWh/kWp) e avisa se estiver fora do habitual (sinal de unidade errada). Os campos montagem, inclinação, azimute e perdas ficam desativados.
+- A produção carregada fica gravada no projeto da biblioteca, como o diagrama de carga, e aparece no relatório Word (origem, produção do ficheiro, produção específica) e na auditoria da execução.
+- Correção: o diagrama de carga carregado passa a ser aplicado pela data do calendário (1 de janeiro a 31 de dezembro, como diz o modelo), tal como o PV e os preços. Até aqui era aplicado por posição a partir do início do período de preços (1 de outubro), o que desfasava o consumo 9 meses em relação ao PV e aos preços. Se o ficheiro tiver datas e não começar a 1 de janeiro, os valores são colocados nas datas certas. Os resultados de projetos com diagrama de carga carregado mudam.
+- Os CSV com linhas de título no topo com menos colunas do que os dados (como os do PVsol) deixam de dar erro.
+
 ## 0.13.10 (2026-12-14)
 - Destino da produção PV: quando há PV cortado (curtailment), a aplicação e o relatório Word explicam porquê, com o número de horas e a energia cortada no 1.º ano. Sem limite de injeção, o otimizador só corta a injeção nas horas em que o preço de venda no mercado diário é negativo (já descontada a comissão de venda), porque injetar custaria dinheiro; em todas as outras horas o excedente é vendido no mercado ou carrega a bateria.
 

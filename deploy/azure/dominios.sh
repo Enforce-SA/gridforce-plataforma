@@ -23,7 +23,9 @@ for def in "gridforce-prd:gridforce.enforce.pt" "gridforce-qua:qualidade.gridfor
     [ -z "$THUMB" ] && { echo "Mensagem do Azure:"; tail -c 600 /tmp/gf_ssl.txt; echo; }
     [ -z "$THUMB" ] && THUMB=$(az webapp config ssl list -g "$RG" --query "[?subjectName=='${DOM}'].thumbprint | [0]" -o tsv 2>/dev/null)
   fi
-  if [ -n "$THUMB" ] && az webapp config ssl bind -g "$RG" -n "$APP" --certificate-thumbprint "$THUMB" --ssl-type SNI -o none; then
+  if [ -n "$THUMB" ] && az rest --method put -o none \
+      --url "https://management.azure.com/subscriptions/${SUB_ID}/resourceGroups/${RG}/providers/Microsoft.Web/sites/${APP}/hostNameBindings/${DOM}?api-version=2022-03-01" \
+      --body "{\"properties\":{\"siteName\":\"${APP}\",\"sslState\":\"SniEnabled\",\"thumbprint\":\"${THUMB}\"}}"; then
     ok "Certificado https ativo"
   else
     erro "Certificado ainda não emitido (pode voltar a correr daqui a uns minutos)"; FALHAS=1

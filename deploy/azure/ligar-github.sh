@@ -27,13 +27,18 @@ APPID=$(az ad app list --display-name "$NOME" --query "[0].appId" -o tsv)
 [ -z "$APPID" ] && APPID=$(az ad app create --display-name "$NOME" --sign-in-audience AzureADMyOrg --query appId -o tsv)
 [ -z "$APPID" ] && { erro "Não consegui criar a identidade"; exit 1; }
 az ad sp show --id "$APPID" -o none 2>/dev/null || az ad sp create --id "$APPID" -o none
+# O GitHub desta organização identifica o repositório pelos números fixos (dono@id/repo@id)
+REPO_ID="Enforce-SA@358355591/gridforce-plataforma@1463064616"
 for RAMO in main qualidade; do
-  az ad app federated-credential show --id "$APPID" --federated-credential-id "github-$RAMO" -o none 2>/dev/null || \
-  az ad app federated-credential create --id "$APPID" -o none --parameters "{
-    \"name\": \"github-$RAMO\",
-    \"issuer\": \"https://token.actions.githubusercontent.com\",
-    \"subject\": \"repo:${REPO}:ref:refs/heads/${RAMO}\",
-    \"audiences\": [\"api://AzureADTokenExchange\"]}"
+  for par in "github-$RAMO:${REPO}" "githubid-$RAMO:${REPO_ID}"; do
+    CNOME="${par%%:*}"; CREPO="${par#*:}"
+    az ad app federated-credential show --id "$APPID" --federated-credential-id "$CNOME" -o none 2>/dev/null || \
+    az ad app federated-credential create --id "$APPID" -o none --parameters "{
+      \"name\": \"$CNOME\",
+      \"issuer\": \"https://token.actions.githubusercontent.com\",
+      \"subject\": \"repo:${CREPO}:ref:refs/heads/${RAMO}\",
+      \"audiences\": [\"api://AzureADTokenExchange\"]}"
+  done
 done
 ok "Identidade '$NOME' aceita o GitHub (ramos main e qualidade)"
 

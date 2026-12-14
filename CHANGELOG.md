@@ -3,6 +3,9 @@
 Cada versão publicada em Produção tem um número (maior.menor.correção), a data e a descrição das alterações.
 As alterações são primeiro publicadas e testadas no ambiente de Qualidade.
 
+## 0.13.10 (2026-12-14)
+- Destino da produção PV: quando há PV cortado (curtailment), a aplicação e o relatório Word explicam porquê, com o número de horas e a energia cortada no 1.º ano. Sem limite de injeção, o otimizador só corta a injeção nas horas em que o preço de venda no mercado diário é negativo (já descontada a comissão de venda), porque injetar custaria dinheiro; em todas as outras horas o excedente é vendido no mercado ou carrega a bateria.
+
 ## 0.13.9 (2026-12-10)
 - Preços aFRR e mFRR (ENTSO-E): quando a ENTSO-E está em baixo ou muito lenta, a simulação já não fica parada em "A preparar dados de mercado e PV...". Cada pedido espera no máximo 60 segundos (3 tentativas) e, ao primeiro sinal de falha, deixa de insistir nas restantes semanas. Nesse caso usa os últimos preços guardados (alinhados por semana, mesmo dia da semana e hora) e mostra um aviso, que também fica na auditoria da execução. Sem preços guardados, a simulação pára com uma mensagem clara.
 - Alojamento no Azure: os dados descarregados (OMIE, PVGIS, ENTSO-E) podem ficar numa pasta persistente (variável GRIDFORCE_CACHE), para não se perderem quando a aplicação reinicia.

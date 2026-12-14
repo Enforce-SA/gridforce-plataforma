@@ -29,6 +29,7 @@ from . import i18n  # noqa: E402
 from . import sensitivity as sens  # noqa: E402
 from .i18n import T  # noqa: E402
 from .project import bess_market_alloc, bess_market_groups, bess_market_split, pv_split, pv_ss_split  # noqa: E402
+from .project import curtail_caption  # noqa: E402
 from .version import DATE, VERSION  # noqa: E402
 
 LOGO = Path(__file__).resolve().parent.parent / "assets" / "enforce_logo.png"
@@ -580,6 +581,9 @@ def to_docx(res, vname: str, buf, price_scen: dict | None = None, sens_pct: floa
               [[T(i), num(x["MWh no 1.º ano"], 0), f"{num(x['% da produção PV'], 1)}%"] for i, x in pvs.iterrows()],
               widths=[7, 4, 4])
         caption(doc, T("Produção PV disponível no 1.º ano repartida pelo destino da energia."))
+        _cc = curtail_caption(r.dispatch_y1, T)
+        if _cc:
+            para(doc, _cc)
         pss = pv_ss_split(r.dispatch_y1, cfg) if cfg.pv_ss is not None and (cfg.afrr or cfg.mfrr) else None
         if pss is not None:
             heading(doc, T("Participação do PV em serviços de sistema"), 2)

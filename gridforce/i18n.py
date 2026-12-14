@@ -836,6 +836,16 @@ EN.update({
     "Produção PV: destino e serviços de sistema": "PV output: destination and ancillary services", "Variante     ": "Variant",
     "O PV oferece banda a descer: quando ativada, reduz a produção. O PV não oferece reserva a subir.":
         "PV offers downward band: when activated it reduces output. PV does not offer upward reserve.",
+    "O PV é cortado em {h} horas do 1.º ano ({mwh} MWh), todas com preço de venda negativo no mercado diário (já "
+    "descontada a comissão de venda). Injetar nessas horas custaria dinheiro, por isso o otimizador corta a injeção. "
+    "Nas restantes horas o excedente é vendido no mercado (linha \"Rede - mercado\") ou carrega a bateria.":
+        "PV is curtailed in {h} hours of year 1 ({mwh} MWh), all with a negative day-ahead sale price (net of the sale "
+        "fee). Injecting in those hours would cost money, so the optimiser curtails export. In all other hours the "
+        "surplus is sold on the market (\"Grid - market\" row) or charges the battery.",
+    "O PV é cortado em {h} horas do 1.º ano ({mwh} MWh); {p} dessa energia é cortada em horas com preço de venda "
+    "negativo. O resto deve-se ao limite de injeção na rede ou à reserva a descer do PV.":
+        "PV is curtailed in {h} hours of year 1 ({mwh} MWh); {p} of that energy is curtailed in hours with a negative "
+        "sale price. The rest is due to the grid export limit or the PV down reserve.",
     "O PV não participa em serviços de sistema (ver separador Mercados).":
         "PV does not take part in ancillary services (see the Markets tab).",
 })

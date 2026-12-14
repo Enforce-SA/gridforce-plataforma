@@ -34,3 +34,11 @@ jobs:
           tags: |
             ghcr.io/enforce-sa/gridforce:${{ steps.tag.outputs.tag }}
             ghcr.io/enforce-sa/gridforce:${{ steps.tag.outputs.tag }}-${{ github.sha }}
+      - name: Avisar o Azure (atualização automática)
+        env:
+          WEBHOOK_PRODUCAO: ${{ secrets.AZURE_WEBHOOK_PRODUCAO }}
+          WEBHOOK_QUALIDADE: ${{ secrets.AZURE_WEBHOOK_QUALIDADE }}
+        run: |
+          if [ "${{ steps.tag.outputs.tag }}" = "producao" ]; then URL="$WEBHOOK_PRODUCAO"; else URL="$WEBHOOK_QUALIDADE"; fi
+          if [ -z "$URL" ]; then echo "Sem webhook do Azure configurado; nada a fazer."; exit 0; fi
+          curl -fsS -X POST "$URL" -o /dev/null && echo "Azure avisado: a app vai buscar a imagem nova."

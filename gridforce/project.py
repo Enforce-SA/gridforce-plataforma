@@ -744,7 +744,8 @@ def _audit(cfg, idx, mkt, results) -> dict:
         "Hash preços mFRR ativação subir": h(mkt.mfrr_up_act_price),
         "Produção PV": _pv_source(cfg),
         "Tarifas de acesso": f"ERSE TAR 2026, nível {cfg.voltage_level}" if cfg.voltage_level else "sem tarifas",
-        "Previsão": "perfeita (limite superior económico), janelas de 7 dias",
+        "Previsão": "perfeita (limite superior económico), "
+                    + ("dia a dia" if cfg.horizon_days == 1 else f"janelas de {cfg.horizon_days} dias"),
     }
     from .data import entsoe as _entsoe
     if _entsoe.LAST_NOTES:

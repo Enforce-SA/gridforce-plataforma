@@ -3,6 +3,9 @@
 Cada versão publicada em Produção tem um número (maior.menor.correção), a data e a descrição das alterações.
 As alterações são primeiro publicadas e testadas no ambiente de Qualidade.
 
+## 0.14.2 (2026-12-30)
+- Auditoria da execução: a linha "Previsão" passa a indicar o horizonte do despacho escolhido ("dia a dia" ou "janelas de 7 dias"). Até aqui dizia sempre "janelas de 7 dias". Os resultados não mudam.
+
 ## 0.14.1 (2026-12-30)
 - Versão inglesa do relatório Word: passam a sair em inglês a nota por baixo das tabelas "Battery scheduling by market", o título dos cenários P90 / P50 / P10, as unidades da tabela de preços por ano e os valores da auditoria da execução (também na aplicação e no Excel). O texto em português e os resultados não mudam.
 

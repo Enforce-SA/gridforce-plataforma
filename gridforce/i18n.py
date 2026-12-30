@@ -53,6 +53,7 @@ _AUDIT = [
     (r"^(ERSE TAR \d+), nível ", r"\1, voltage level "),
     (r"^sem tarifas$", "no tariffs"),
     (r"^perfeita \(limite superior económico\), janelas de (\d+) dias?$", r"perfect (economic upper bound), \1-day windows"),
+    (r"^perfeita \(limite superior económico\), dia a dia$", "perfect (economic upper bound), day by day"),
     (r"^Ficheiro carregado: (.*) MWh/ano para (.*), escalado pelo kWp de cada variante$",
      r"Uploaded file: \1 MWh/year for \2, scaled by the kWp of each variant"),
     (r"A ENTSO-E não respondeu; usados os preços (.*?) guardados de (\S+) a (\S+), alinhados por semana\.",

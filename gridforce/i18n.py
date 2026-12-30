@@ -47,6 +47,31 @@ def T(s):
     return s
 
 
+# Partes dos valores da auditoria e dos avisos de dados, que o motor escreve sempre em português
+_AUDIT = [
+    (r"^(\d{4}-\d\d-\d\d) a (\d{4}-\d\d-\d\d) \((\d+) intervalos de 15 min\)$", r"\1 to \2 (\3 intervals of 15 min)"),
+    (r"^(ERSE TAR \d+), nível ", r"\1, voltage level "),
+    (r"^sem tarifas$", "no tariffs"),
+    (r"^perfeita \(limite superior económico\), janelas de (\d+) dias?$", r"perfect (economic upper bound), \1-day windows"),
+    (r"^Ficheiro carregado: (.*) MWh/ano para (.*), escalado pelo kWp de cada variante$",
+     r"Uploaded file: \1 MWh/year for \2, scaled by the kWp of each variant"),
+    (r"A ENTSO-E não respondeu; usados os preços (.*?) guardados de (\S+) a (\S+), alinhados por semana\.",
+     r"ENTSO-E did not respond; stored \1 prices from \2 to \3 were used, aligned by week."),
+]
+
+
+def TA(s):
+    """Traduz um valor da auditoria da execução ou um aviso de dados (texto com números e datas no meio)."""
+    if LANG == "pt" or not isinstance(s, str):
+        return s
+    m = re.match(r"^PVGIS, (.*), perdas (\S+%)$", s)
+    if m:
+        return f"PVGIS, {T(m.group(1))}, losses {m.group(2)}"
+    for pat, rep in _AUDIT:
+        s = re.sub(pat, rep, s)
+    return T(s)
+
+
 def TP(msg: str) -> str:
     """Mensagens de progresso do motor ("Variante: ano 2029")."""
     return msg if LANG == "pt" else msg.replace(": ano ", ": year ").replace("Preços de ", "Prices ").replace(
@@ -80,7 +105,7 @@ def translate_xlsx(data: bytes) -> bytes:
         for row in ws.iter_rows():
             for c in row:
                 if isinstance(c.value, str):
-                    c.value = T(c.value)
+                    c.value = TA(c.value)
     out = io.BytesIO()
     wb.save(out)
     return out.getvalue()
@@ -901,4 +926,23 @@ EN.update({
         "sale price. The rest is due to the grid export limit or the PV down reserve.",
     "O PV não participa em serviços de sistema (ver separador Mercados).":
         "PV does not take part in ancillary services (see the Markets tab).",
+})
+
+# v0.14.1: textos do relatório Word que saíam em português na versão inglesa
+EN.update({
+    "Potência da bateria atribuída a cada mercado em cada quarto de hora, somada no 1.º ano (MW·h). "
+    "A carga e a descarga programadas contam primeiro; a potência que sobra pode ficar reservada "
+    "para serviços de sistema (banda oferecida em aFRR e mFRR, que fica bloqueada mesmo quando a oferta não é aceite). "
+    "\"% do tempo\" é sobre toda a potência disponível; \"% da programação\" exclui a parte sem "
+    "programação. A energia carregada com PV é depois vendida no mercado. As MWh descarregadas e "
+    "carregadas incluem a energia ativada nas reservas.":
+        "Battery power allocated to each market in every quarter-hour, summed over year 1 (MW·h). "
+        "Scheduled charging and discharging count first; the remaining power can be reserved for ancillary "
+        "services (band offered in aFRR and mFRR, which stays blocked even when the bid is not accepted). "
+        "\"% of time\" is over all available power; \"% of scheduled\" excludes the unscheduled part. Energy "
+        "charged from PV is later sold on the market. MWh discharged and charged include the energy activated "
+        "in reserves.",
+    "Cenários com preços de anos anteriores (P90 / P50 / P10)":
+        "Scenarios with prices from previous years (P90 / P50 / P10)",
+    "Aviso dados": "Data warning",
 })

@@ -27,7 +27,7 @@ from docx.shared import Cm, Pt, RGBColor  # noqa: E402
 
 from . import i18n  # noqa: E402
 from . import sensitivity as sens  # noqa: E402
-from .i18n import T  # noqa: E402
+from .i18n import T, TA  # noqa: E402
 from .project import bess_market_alloc, bess_market_groups, bess_market_split, pv_split, pv_ss_split  # noqa: E402
 from .project import curtail_caption  # noqa: E402
 from .version import DATE, VERSION  # noqa: E402
@@ -656,7 +656,7 @@ def to_docx(res, vname: str, buf, price_scen: dict | None = None, sens_pct: floa
         ycols = [c for c in rt.columns if isinstance(c, (int, np.integer))]
         pick = sorted({ycols[0], ycols[min(4, len(ycols) - 1)], ycols[min(9, len(ycols) - 1)], ycols[-1]})
         table(doc, [T("Item"), T("Unidade")] + [str(y) for y in pick],
-              [[T(x["Item"]), x["Unidade"]] + [num(x[y], 2) for y in pick] for _, x in rt.iterrows()],
+              [[T(x["Item"]), T(x["Unidade"])] + [num(x[y], 2) for y in pick] for _, x in rt.iterrows()],
               widths=[6, 2.5] + [2] * len(pick))
         caption(doc, T("Preços médios de mercado e custos aplicados, com escalada, ajustes e comissões. "
                        "A tabela completa, ano a ano, está no Excel (folha Preços por ano)."))
@@ -776,7 +776,7 @@ def to_docx(res, vname: str, buf, price_scen: dict | None = None, sens_pct: floa
     if res.audit:
         heading(doc, T("Auditoria da execução"), 2)
         table(doc, [T("Verificação"), T("Valor")],
-              [[T(k), T("Sim") if val is True else T("Não") if val is False else str(val)] for k, val in res.audit.items()],
+              [[T(k), T("Sim") if val is True else T("Não") if val is False else TA(str(val))] for k, val in res.audit.items()],
               widths=[8.5, 7.5], size=8)
     heading(doc, T("Notas"), 2)
     for txt in [

@@ -43,7 +43,7 @@ from gridforce.data.omie import day_ahead_prices
 from gridforce.project import CACHE
 from gridforce import library as lib
 from gridforce.version import VERSION, DATE as VERSION_DATE
-from gridforce.i18n import EN, T, TD, TF, TP, set_lang, translate_xlsx
+from gridforce.i18n import EN, T, TA, TD, TF, TP, set_lang, translate_xlsx
 
 st.set_page_config(page_title="GridForce", page_icon="⚡", layout="wide")
 
@@ -1058,7 +1058,7 @@ if run:
         bar.progress(1.0, T("Concluído"))
         _aviso = (st.session_state["result"].audit or {}).get("Aviso dados")
         if _aviso:
-            st.warning(T("Aviso: {a}").format(a=_aviso))
+            st.warning(T("Aviso: {a}").format(a=TA(_aviso)))
     except Exception as e:  # noqa: BLE001
         bar.empty()
         st.error(T("A simulação falhou: {e}").format(e=e))
@@ -1273,7 +1273,7 @@ with tab_res:
 
         if res.audit:
             with st.expander(T("Auditoria da execução")):
-                st.table(TD(pd.Series(res.audit, name=T("Valor")).astype(str).to_frame()))
+                st.table(TD(pd.Series(res.audit, name=T("Valor")).astype(str).map(TA).to_frame()))
 
         st.subheader(T("Energia no 1.º ano"))
         en = pd.DataFrame({T("Base"): res.baseline_energy, **{x.variant.name: x.energy_y1 for x in res.variants}})

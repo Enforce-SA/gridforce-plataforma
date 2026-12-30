@@ -3,6 +3,9 @@
 Cada versão publicada em Produção tem um número (maior.menor.correção), a data e a descrição das alterações.
 As alterações são primeiro publicadas e testadas no ambiente de Qualidade.
 
+## 0.14.1 (2026-12-30)
+- Versão inglesa do relatório Word: passam a sair em inglês a nota por baixo das tabelas "Battery scheduling by market", o título dos cenários P90 / P50 / P10, as unidades da tabela de preços por ano e os valores da auditoria da execução (também na aplicação e no Excel). O texto em português e os resultados não mudam.
+
 ## 0.14.0 (2026-12-14)
 - Produção PV de ficheiro externo (sugestão do Henrique): no separador 2, novo campo "Origem da produção PV" com "PVGIS (calculada pela GridForce)", como até aqui, ou "Ficheiro de produção (PVsol, PVsyst...)". Serve para sistemas complexos (várias orientações, sombreamentos) simulados noutra ferramenta. Aceita o CSV exportado (separador ; , ou tabulação, vírgula decimal, linhas de título no topo) ou um modelo Excel que se descarrega ali mesmo, com valores horários (8 760) ou de 15 min (35 040).
 - Indica-se a unidade dos valores (kWh por intervalo por omissão, ou kW, W, Wh, MWh) e a potência de pico do sistema simulado (kWp). A produção é escalada para o kWp de cada variante e não volta a ser cortada pelo rácio DC/AC, porque já vem em AC. A aplicação mostra a produção anual e a produção específica (kWh/kWp) e avisa se estiver fora do habitual (sinal de unidade errada). Os campos montagem, inclinação, azimute e perdas ficam desativados.
